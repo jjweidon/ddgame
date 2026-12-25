@@ -1,14 +1,30 @@
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import Album, { IAlbum } from '@/models/Album';
 import Photo, { IPhoto } from '@/models/Photo';
 import { jsonError, requireMember } from '@/server/auth';
 import { isObjectId, serializePhoto } from '@/server/album/common';
-import { ALBUM_PHOTO_PAGE_SIZE } from '@/constants/album';
+import { ALBUM_PHOTO_PAGE_SIZE, ALBUM_TOP_PHOTO_LIMIT } from '@/constants/album';
 
 export const dynamic = 'force-dynamic';
 
-// 앨범 사진 목록 (촬영 시각순). ?cursor=<sortAt ISO>_<photoId> 다음부터
+/** 반응이나 코멘트가 있는 사진만: 반응 수 → 코멘트 수 → 촬영 시각 */
+const findTopPhotos = (albumId: string) =>
+  Photo.aggregate<IPhoto>([
+    { $match: { albumId: new mongoose.Types.ObjectId(albumId) } },
+    {
+      $set: {
+        reactionCount: { $size: { $ifNull: ['$reactions', []] } },
+        commentCount: { $ifNull: ['$commentCount', 0] }
+      }
+    },
+    { $match: { $or: [{ reactionCount: { $gt: 0 } }, { commentCount: { $gt: 0 } }] } },
+    { $sort: { reactionCount: -1, commentCount: -1, sortAt: 1, _id: 1 } },
+    { $limit: ALBUM_TOP_PHOTO_LIMIT }
+  ]);
+
+// 앨범 사진 목록. 기본은 촬영 시각순이고 ?cursor=<sortAt ISO>_<photoId> 다음부터, ?sort=reactions는 페이지 없음
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await dbConnect();
@@ -20,8 +36,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const album = await Album.findById(id).select({ date: 1 }).lean<IAlbum>();
     if (!album) return jsonError('앨범을 찾을 수 없습니다.', 404);
 
+    const searchParams = new URL(request.url).searchParams;
+    if (searchParams.get('sort') === 'reactions') {
+      const top = await findTopPhotos(id);
+      const photos = await Promise.all(top.map((photo) => serializePhoto(photo, album.date)));
+      return NextResponse.json({ success: true, data: { photos, nextCursor: null } });
+    }
+
     const filter: Record<string, unknown> = { albumId: id };
-    const cursor = new URL(request.url).searchParams.get('cursor');
+    const cursor = searchParams.get('cursor');
     if (cursor) {
       const [sortAtRaw, lastId] = cursor.split('_');
       const sortAt = new Date(sortAtRaw);

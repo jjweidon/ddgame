@@ -10,3 +10,36 @@ export const ALBUM_DAILY_PHOTO_LIMIT = 500; // 사용자별 24시간 업로드 �
 export const ALBUM_PHOTO_PAGE_SIZE = 60;
 export const ALBUM_TITLE_MAX = 50;
 export const ALBUM_DESCRIPTION_MAX = 200;
+export const ALBUM_PLACE_MAX = 30;
+export const PHOTO_TITLE_MAX = 40;
+export const PHOTO_COMMENT_MAX = 300;
+export const PHOTO_COMMENT_LIMIT = 200; // 사진 한 장에 달 수 있는 코멘트 수
+export const ALBUM_TOP_PHOTO_LIMIT = 60; // 반응순에서 보여 주는 최대 장수
+export const ALBUM_ACTIVITY_DAYS = 30;
+export const ALBUM_ACTIVITY_LIMIT = 30;
+export const ALBUM_MEMORY_MIN_PHOTOS = 10; // 이보다 적으면 다시 보기를 숨긴다
+export const ALBUM_MEMORY_WINDOW_DAYS = 3;
+
+// 앨범 표지 색 (흰 글자 기준 대비 5.9:1 이상)
+export const ALBUM_COLORS = {
+  green: { label: '초록', value: '#1f5d45' },
+  navy: { label: '남색', value: '#27476e' },
+  wine: { label: '와인', value: '#8c2f39' },
+  ochre: { label: '황토', value: '#8a5a12' },
+  purple: { label: '보라', value: '#5b3f73' },
+  charcoal: { label: '먹색', value: '#3a3f45' }
+} as const;
+export type AlbumColor = keyof typeof ALBUM_COLORS;
+export const ALBUM_COLOR_KEYS = Object.keys(ALBUM_COLORS) as AlbumColor[];
+export const DEFAULT_ALBUM_COLOR: AlbumColor = 'green';
+
+// 사진에 찍는 잉크 도장
+export const PHOTO_REACTIONS = [
+  { kind: 'love', label: '최고', icon: 'heart', ink: '#c8324a' },
+  { kind: 'funny', label: '웃겨', icon: 'laugh', ink: '#a8620a' },
+  { kind: 'legend', label: '레전드', icon: 'crown', ink: '#6b46a8' },
+  { kind: 'miss', label: '그립다', icon: 'moodSad', ink: '#2b62b5' },
+  { kind: 'fire', label: '미쳤다', icon: 'flame', ink: '#c2410c' }
+] as const;
+export type ReactionKind = (typeof PHOTO_REACTIONS)[number]['kind'];
+export const REACTION_KINDS: readonly ReactionKind[] = PHOTO_REACTIONS.map((r) => r.kind);

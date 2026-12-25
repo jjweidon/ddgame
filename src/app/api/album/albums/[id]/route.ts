@@ -44,10 +44,9 @@ export async function PATCH(request: Request, { params }: Params) {
 
     const parsed = parseAlbumFields(await request.json().catch(() => ({})));
     if ('error' in parsed) return jsonError(parsed.error, 400);
-    const { description, ...rest } = parsed.fields;
     const updated = await Album.findByIdAndUpdate(
       id,
-      description ? { $set: { ...rest, description } } : { $set: rest, $unset: { description: 1 } },
+      { $set: parsed.fields, ...(Object.keys(parsed.unset).length > 0 && { $unset: parsed.unset }) },
       { new: true }
     ).lean<IAlbum>();
     return NextResponse.json({ success: true, data: { album: await serializeAlbum(updated!) } });

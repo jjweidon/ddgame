@@ -40,6 +40,8 @@ export interface TeamResult extends Rate {
   key: string;
   players: Player[];
   prev: Rate | null;
+  /** 이 팀이 가장 많이 맞붙은 상대. teams[0]이 이 팀 */
+  rival: Rivalry;
 }
 
 export interface Rivalry {

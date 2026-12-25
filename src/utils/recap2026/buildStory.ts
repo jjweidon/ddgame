@@ -86,20 +86,20 @@ function teamRates(games: NumberedGame[]): Map<string, Rate> {
   return new Map([...counts].map(([key, [wins, total]]) => [key, makeRate(wins, total)]));
 }
 
-function buildTeams(games: NumberedGame[], prevGames: NumberedGame[]): TeamResult[] {
-  const prev = teamRates(prevGames);
-  return [...teamRates(games)]
-    .map(([key, rate]) => ({ key, players: key.split('') as Player[], ...rate, prev: prev.get(key) ?? null }))
-    .sort((a, b) => b.winrate - a.winrate || b.wins - a.wins);
-}
+/** 같은 두 팀이 맞붙은 경기끼리 묶는다 */
+const groupMatchups = (games: NumberedGame[]): NumberedGame[][] => [
+  ...groupBy(games, (game) => [getTeamKey(game.winners), getTeamKey(game.losers)].sort().join(' ')).values()
+];
 
-/** 가장 많이 맞붙은 대진. 횟수가 같으면 더 팽팽한 쪽 */
-function buildRivalry(games: NumberedGame[]): Rivalry | null {
-  const matchups = groupBy(games, (game) => [getTeamKey(game.winners), getTeamKey(game.losers)].sort().join(' '));
-  const results = [...matchups].map(([key, played]) => {
-    const [a, b] = key.split(' ');
+/** 가장 많이 맞붙은 대진. 횟수가 같으면 더 팽팽한 쪽. team을 주면 그 팀이 낀 대진에서만 찾아 앞에 둔다 */
+function pickRivalry(matchups: NumberedGame[][], team?: string): Rivalry | null {
+  const results = matchups.flatMap((played) => {
+    const keys = [getTeamKey(played[0].winners), getTeamKey(played[0].losers)].sort();
+    if (team && !keys.includes(team)) return [];
+    const a = team ?? keys[0];
+    const b = keys[0] === a ? keys[1] : keys[0];
     const winsA = played.filter((game) => getTeamKey(game.winners) === a).length;
-    return { a, b, winsA, winsB: played.length - winsA, played };
+    return [{ a, b, winsA, winsB: played.length - winsA, played }];
   });
   const top = maxBy(results, (item) => item.played.length - Math.abs(item.winsA - item.winsB) / 1000);
   if (!top) return null;
@@ -115,6 +115,19 @@ function buildRivalry(games: NumberedGame[]): Rivalry | null {
       winner: getTeamKey(game.winners) === top.a ? 0 : 1
     }))
   };
+}
+
+function buildTeams(games: NumberedGame[], prevGames: NumberedGame[], matchups: NumberedGame[][]): TeamResult[] {
+  const prev = teamRates(prevGames);
+  return [...teamRates(games)]
+    .map(([key, rate]) => ({
+      key,
+      players: key.split('') as Player[],
+      ...rate,
+      prev: prev.get(key) ?? null,
+      rival: pickRivalry(matchups, key)!
+    }))
+    .sort((a, b) => b.winrate - a.winrate || b.wins - a.wins);
 }
 
 /** 후보가 하나뿐이면 최고와 최악이 같은 사람이 되므로 비워 둔다 */
@@ -228,6 +241,7 @@ export function buildStory(year: number, current: YearSource, previous: YearSour
   const byDay = [...groupBy(games, (game) => koreaDate(game.at))];
   const [date, dayGames] = maxBy(byDay, ([, played]) => played.length)!;
   const meetings = buildMeetings(meetingGames);
+  const matchups = groupMatchups(games);
 
   return {
     year,
@@ -239,8 +253,8 @@ export function buildStory(year: number, current: YearSource, previous: YearSour
       busiestDay: { date, games: dayGames.length }
     },
     meetings,
-    teams: buildTeams(games, prevGames),
-    rivalry: buildRivalry(games),
+    teams: buildTeams(games, prevGames, matchups),
+    rivalry: pickRivalry(matchups),
     streaks: buildStreaks(games),
     timeline,
     lock: buildThrone(timeline, startNo),

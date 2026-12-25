@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Player } from '@/utils/recap2026/types';
+import { ReactNode, RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Player, Rivalry } from '@/utils/recap2026/types';
 import { useRecap } from '../context';
 import { oneDecimal, teamName, timeLabel, whole } from '../format';
 import { animate, easeOut, prepareCanvas } from '../hooks';
@@ -123,7 +124,7 @@ function BestTeam({ onNext }: { onNext: () => void }) {
       note={stage === 'back' ? `한 팀으로 ${best.total}판` : `${story.teams.length}개 조합 중 승률 1등`}
       actions={
         stage === 'back' ? (
-          <Button onClick={onNext}>다른 팀도 보기</Button>
+          <Button onClick={onNext}>{story.rivalry ? '라이벌 보기' : '다른 팀도 보기'}</Button>
         ) : (
           <Button quiet disabled={stage === 'front'} onClick={() => setStage('front')}>
             한 번에 보기
@@ -162,40 +163,110 @@ function BestTeam({ onNext }: { onNext: () => void }) {
   );
 }
 
-/** 1위 공개 뒤에 보여 주는 전체 팀 순위 */
-function AllTeams({ onNext }: { onNext: () => void }) {
-  const { story } = useRecap();
+/** 아래에서 올라오는 맞대결 기록. 바깥을 누르면 닫힌다 */
+function RecordSheet({
+  ref,
+  title,
+  rivalry,
+  children
+}: {
+  ref: RefObject<HTMLDialogElement | null>;
+  title: string;
+  rivalry: Rivalry;
+  children?: ReactNode;
+}) {
+  const close = () => ref.current?.close();
+  return (
+    <dialog
+      ref={ref}
+      className={styles.sheet}
+      aria-label={title}
+      onClick={(event) => event.target === event.currentTarget && close()}
+    >
+      <div className={styles.sheetBody}>
+        <h3>{title}</h3>
+        {children}
+        <ol>
+          {rivalry.games.map((game) => (
+            <li key={game.no}>
+              <span>
+                {game.no}번째 판
+                <small>{timeLabel(game.at)}</small>
+              </span>
+              <strong>{teamName(rivalry.teams[game.winner].players)} 승</strong>
+            </li>
+          ))}
+        </ol>
+        <Button onClick={close}>닫기</Button>
+      </div>
+    </dialog>
+  );
+}
+
+/** 라이벌 뒤에 보여 주는 전체 팀 순위. 팀을 누르면 그 팀의 라이벌이 열린다 */
+function AllTeams() {
+  const { story, complete } = useRecap();
+  const [picked, setPicked] = useState(story.teams[0]);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const { rival } = picked;
+
   return (
     <Scene
       title="팀 승률 순위"
-      note={`올해 나온 ${story.teams.length}개 조합 전부`}
+      note="팀을 누르면 그 팀의 라이벌이 보여요"
       done
-      actions={<Button onClick={onNext}>{story.rivalry ? '라이벌 보기' : '칩 놓기'}</Button>}
+      actions={<Button onClick={complete}>칩 놓기</Button>}
     >
       <ol className={styles.teamRanks}>
         {story.teams.map((team, index) => (
           <li key={team.key}>
-            <span
-              className={styles.teamBar}
-              style={{ width: `${team.winrate}%`, animationDelay: `${index * 60}ms` }}
-              aria-hidden="true"
-            />
-            <b>{index + 1}</b>
-            <Pair players={team.players} size="26px" />
-            <span className={styles.teamRankName}>{teamName(team.players)}</span>
-            <small>
-              {team.wins}승 {team.total - team.wins}패
-            </small>
-            <strong>{oneDecimal(team.winrate)}%</strong>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                // 내용을 먼저 바꿔야 이전 팀이 비치지 않고, 목록도 맨 위에서 시작한다
+                flushSync(() => setPicked(team));
+                getSound().tick();
+                sheet.current?.showModal();
+              }}
+            >
+              <span
+                className={styles.teamBar}
+                style={{ width: `${team.winrate}%`, animationDelay: `${index * 60}ms` }}
+                aria-hidden="true"
+              />
+              <b>{index + 1}</b>
+              <Pair players={team.players} size="26px" />
+              <span className={styles.teamRankName}>{teamName(team.players)}</span>
+              <small>
+                {team.wins}승 {team.total - team.wins}패
+              </small>
+              <strong>{oneDecimal(team.winrate)}%</strong>
+            </button>
           </li>
         ))}
       </ol>
+
+      <RecordSheet key={picked.key} ref={sheet} title={`${teamName(picked.players)}의 라이벌`} rivalry={rival}>
+        <p>제일 자주 붙은 상대, 올해만 {rival.total}번</p>
+        <div className={styles.sheetVersus}>
+          {rival.teams.map((team, index) => (
+            <div key={index} className={styles.versusSide}>
+              <Pair players={team.players} size="44px" />
+              <span>{teamName(team.players)}</span>
+            </div>
+          ))}
+          <strong>
+            {rival.teams[0].wins}:{rival.teams[1].wins}
+          </strong>
+        </div>
+      </RecordSheet>
     </Scene>
   );
 }
 
-function Rivals() {
-  const { story, reduced, complete, announce } = useRecap();
+function Rivals({ onNext }: { onNext: () => void }) {
+  const { story, reduced, announce } = useRecap();
   const rivalry = story.rivalry!;
   const [seen, setSeen] = useState(reduced ? rivalry.total : 0);
   const sheet = useRef<HTMLDialogElement>(null);
@@ -228,7 +299,7 @@ function Rivals() {
       done
       actions={
         <>
-          <Button onClick={complete}>칩 놓기</Button>
+          <Button onClick={onNext}>다른 팀도 보기</Button>
           <Button quiet onClick={() => sheet.current?.showModal()}>
             전체 기록 보기
           </Button>
@@ -259,32 +330,16 @@ function Rivals() {
         </span>
       </div>
 
-      <dialog ref={sheet} className={styles.sheet} onClick={(event) => event.target === sheet.current && sheet.current.close()}>
-        <div className={styles.sheetBody}>
-          <h3>{rivalry.total}번의 기록</h3>
-          <ol>
-            {rivalry.games.map((game) => (
-              <li key={game.no}>
-                <span>
-                  {game.no}번째 판
-                  <small>{timeLabel(game.at)}</small>
-                </span>
-                <strong>{teamName(rivalry.teams[game.winner].players)} 승</strong>
-              </li>
-            ))}
-          </ol>
-          <Button onClick={() => sheet.current?.close()}>닫기</Button>
-        </div>
-      </dialog>
+      <RecordSheet ref={sheet} title={`${rivalry.total}번의 기록`} rivalry={rivalry} />
     </Scene>
   );
 }
 
 export function Teams() {
-  const { story, complete } = useRecap();
-  const [phase, setPhase] = useState<'best' | 'all' | 'rivals'>('best');
+  const { story } = useRecap();
+  const [phase, setPhase] = useState<'best' | 'rivals' | 'all'>('best');
 
-  if (phase === 'rivals') return <Rivals />;
-  if (phase === 'all') return <AllTeams onNext={() => (story.rivalry ? setPhase('rivals') : complete())} />;
-  return <BestTeam onNext={() => setPhase('all')} />;
+  if (phase === 'all') return <AllTeams />;
+  if (phase === 'rivals') return <Rivals onNext={() => setPhase('all')} />;
+  return <BestTeam onNext={() => setPhase(story.rivalry ? 'rivals' : 'all')} />;
 }

@@ -408,9 +408,10 @@
 .pair { display: inline-flex; }
 .pair > :last-child { margin-left: -0.6em; }
 .teamRanks { display: grid; gap: min(6px, 0.7cqh); width: 100%; }
-.teamRanks li {
+.teamRanks button {
   position: relative;
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 9px;
   height: min(46px, 5.7cqh);
@@ -422,12 +423,13 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.teamRanks li > :not(.teamBar) { position: relative; }
-.teamRanks li > b { width: 1.3em; font-weight: 800; }
-.teamRanks li:first-child > b { color: var(--gold); }
+.teamRanks button:active { background: rgb(0 0 0 / 0.36); }
+.teamRanks button > :not(.teamBar) { position: relative; }
+.teamRanks button > b { width: 1.3em; font-weight: 800; }
+.teamRanks li:first-child b { color: var(--gold); }
 .teamRanks small { color: var(--on-felt-dim); font-size: 13px; font-weight: 500; }
 .teamRanks strong { width: 3.3em; font-weight: 800; text-align: right; }
-.teamRankName { flex: 1; white-space: nowrap; }
+.teamRankName { flex: 1; text-align: left; white-space: nowrap; }
 .teamBar { position: absolute; inset: 0 auto 0 0; background: rgb(247 243 234 / 0.13); transform-origin: left; animation: grow 600ms ease-out backwards; }
 @keyframes grow { from { transform: scaleX(0); } }
 .teamCard {
@@ -521,6 +523,11 @@
 .sheet::backdrop { background: rgb(0 0 0 / 0.55); }
 .sheetBody { display: flex; flex-direction: column; gap: 12px; max-height: 78dvh; padding: 22px 20px calc(16px + env(safe-area-inset-bottom)); }
 .sheetBody h3 { font-size: 21px; font-weight: 800; }
+.sheetBody p { margin-top: -8px; color: #5d574c; font-size: 15px; }
+.sheetVersus { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
+.sheetVersus .versusSide { font-size: 16px; }
+.sheetVersus > strong { order: 1; font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.sheetVersus > :nth-child(2) { order: 2; }
 .sheetBody ol { flex: 1; min-height: 0; overflow-y: auto; }
 .sheetBody li { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgb(26 26 26 / 0.14); font-size: 15px; }
 .sheetBody small { display: block; color: #5d574c; font-size: 13px; }

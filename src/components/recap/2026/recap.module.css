@@ -803,6 +803,20 @@
   .meStat { gap: 0; padding: 5px 9px; }
 }
 
+/* 카카오톡 인앱 브라우저처럼 위아래 막대가 모두 있는 더 낮은 화면(360×595) */
+@container (max-height: 680px) {
+  .scene:has(.meCard) { padding-top: 10px; }
+  .scene:has(.meCard) .note { display: none; }
+  .meBack { padding-bottom: 11px; }
+  .meBand { padding: 8px 16px 6px; }
+  .meTitle { margin-top: 4px; font-size: 23px; }
+  .meHero { margin-top: 4px; padding: 4px 12px; }
+  .mePairs { flex: 1; gap: 5px; margin-top: 7px; }
+  .meStat { align-content: center; padding: 3px 9px 4px; }
+  .meStatLabel { line-height: 1.3; }
+  .meStat b { line-height: 1.15; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .root *,
   .root *::before,

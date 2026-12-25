@@ -415,8 +415,8 @@ export default function InsungPage() {
               onChange={(e) => setContent(e.target.value)}
               maxLength={500}
               rows={3}
-              placeholder={"한 말을 옮겨 적거나, 한 행동을 적어주세요\n예) 약속 30분 늦고 사과 한마디 없음"}
-              className="w-full rounded-lg border border-border bg-page px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-focus"
+              placeholder="한 말을 옮겨 적거나, 한 행동을 적어주세요"
+              className="w-full rounded-lg border border-border bg-page px-3 py-2 text-foreground"
             />
           </div>
 
@@ -464,7 +464,7 @@ export default function InsungPage() {
               onChange={(e) => setContext(e.target.value)}
               maxLength={100}
               placeholder="상황 메모 (선택)"
-              className="rounded-lg border border-border bg-page px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-focus"
+              className="rounded-lg border border-border bg-page px-3 py-2 text-sm text-foreground"
             />
             <input
               type="date"
@@ -474,7 +474,7 @@ export default function InsungPage() {
               // 입력칸 어디를 눌러도 달력이 열리도록 (지원 브라우저만)
               onClick={(e) => e.currentTarget.showPicker?.()}
               aria-label="발생 날짜"
-              className="sm:w-44 cursor-pointer rounded-lg border border-border bg-page px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-focus"
+              className="sm:w-44 cursor-pointer rounded-lg border border-border bg-page px-3 py-2 text-sm text-foreground"
             />
           </div>
 
@@ -734,7 +734,7 @@ function QuoteCard({
 
   if (editing && draft) {
     const inputClass =
-      'w-full rounded-lg border border-border bg-page px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-focus';
+      'w-full rounded-lg border border-border bg-page px-3 py-2 text-sm text-foreground';
     return (
       <div className="bg-surface-hover rounded-lg px-4 py-3 space-y-3">
         <textarea

@@ -120,7 +120,7 @@ const PenaltyModal: React.FC<PenaltyModalProps> = ({
               maxLength={200}
               rows={3}
               className="w-full px-4 py-3 border border-border rounded-lg bg-surface text-foreground
-                       placeholder-muted focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent
+                       placeholder-muted
                        disabled:opacity-50 disabled:cursor-not-allowed
                        resize-none"
             />

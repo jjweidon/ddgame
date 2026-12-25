@@ -122,7 +122,7 @@ export default function LoginModal({
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
               placeholder="PIN"
               autoFocus
-              className="w-full rounded-lg border border-border bg-page px-3 py-2 text-center tracking-[0.5em] text-foreground focus:outline-none focus:ring-2 focus:ring-focus"
+              className="w-full rounded-lg border border-border bg-page px-3 py-2 text-center tracking-[0.5em] text-foreground"
             />
             {isSetup && (
               <input
@@ -133,7 +133,7 @@ export default function LoginModal({
                 value={pinConfirm}
                 onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, ''))}
                 placeholder="PIN 확인"
-                className="w-full rounded-lg border border-border bg-page px-3 py-2 text-center tracking-[0.5em] text-foreground focus:outline-none focus:ring-2 focus:ring-focus"
+                className="w-full rounded-lg border border-border bg-page px-3 py-2 text-center tracking-[0.5em] text-foreground"
               />
             )}
             {notice && <p className="text-sm text-success">{notice}</p>}

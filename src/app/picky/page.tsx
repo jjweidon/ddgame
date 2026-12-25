@@ -175,7 +175,7 @@ export default function PickyFoodPage() {
               maxLength={PICKY_FOOD_NAME_MAX}
               placeholder="음식 이름"
               aria-label="음식 이름"
-              className="flex-1 min-w-0 rounded-lg border border-border bg-page px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-focus"
+              className="flex-1 min-w-0 rounded-lg border border-border bg-page px-3 py-2 text-foreground"
             />
             <button
               type="submit"
@@ -192,7 +192,7 @@ export default function PickyFoodPage() {
             maxLength={PICKY_FOOD_NOTE_MAX}
             placeholder="메모 (선택)"
             aria-label="메모"
-            className="w-full rounded-lg border border-border bg-page px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-focus"
+            className="w-full rounded-lg border border-border bg-page px-3 py-2 text-sm text-foreground"
           />
         </form>
 
@@ -207,7 +207,7 @@ export default function PickyFoodPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="검색"
               aria-label="음식 검색"
-              className="w-full sm:w-44 rounded-lg border border-border bg-page px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-focus"
+              className="w-full sm:w-44 rounded-lg border border-border bg-page px-3 py-1.5 text-sm text-foreground"
             />
           </div>
 

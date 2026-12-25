@@ -50,7 +50,7 @@ export default function AlbumFormModal({
   };
 
   const inputClass =
-    'w-full rounded-lg border border-border bg-page px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-focus';
+    'w-full rounded-lg border border-border bg-page px-3 py-2 text-foreground';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={onClose}>
@@ -66,23 +66,22 @@ export default function AlbumFormModal({
           </button>
         </div>
 
-        <label className="block space-y-1">
-          <span className="text-sm text-muted">제목</span>
+        <label className="block">
+          <span className="block mb-1.5 text-sm text-muted">제목</span>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={ALBUM_TITLE_MAX}
-            placeholder="예: 2026 제주 여행"
             autoFocus
             className={inputClass}
           />
         </label>
-        <label className="block space-y-1">
-          <span className="text-sm text-muted">모임 날짜</span>
+        <label className="block">
+          <span className="block mb-1.5 text-sm text-muted">모임 날짜</span>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className={inputClass} />
         </label>
-        <label className="block space-y-1">
-          <span className="text-sm text-muted">한 줄 설명 (선택)</span>
+        <label className="block">
+          <span className="block mb-1.5 text-sm text-muted">한 줄 설명 (선택)</span>
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}

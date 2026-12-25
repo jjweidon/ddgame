@@ -3,8 +3,9 @@
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { RECAP_PLAYERS } from '@/utils/recap2026/base';
 import { Player } from '@/utils/recap2026/types';
+import { loadCard } from '../card';
 import { useRecap } from '../context';
-import { nameOf, oneDecimal, whole } from '../format';
+import { nameOf, oneDecimal, scoreGuesses, whole } from '../format';
 import { useTilt } from '../hooks';
 import { Button, Chip, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
@@ -81,7 +82,13 @@ function TitleCard({ player, flipped, onFlip }: { player: Player; flipped: boole
 }
 
 export function Me() {
-  const { story, viewer, complete, announce } = useRecap();
+  const { story, viewer, guesses, complete, announce } = useRecap();
+
+  // 예측은 4장까지 끝났으므로 피날레의 공유 카드를 지금 미리 만들어 둔다
+  useEffect(() => {
+    const { asked, hits } = scoreGuesses(story, guesses);
+    loadCard(story.year, viewer, hits, asked).catch(() => {});
+  }, [story, viewer, guesses]);
   const cards: Player[] = viewer === 'guest' ? RECAP_PLAYERS : [viewer];
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);

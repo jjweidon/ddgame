@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { loadCard } from '../card';
 import { useRecap } from '../context';
 import { scoreGuesses } from '../format';
 import { Button, GoldBurst } from '../kit';
@@ -32,29 +33,25 @@ export function Finale() {
     };
   }, [announce, reduced]);
 
-  // 공유 창은 탭한 순간에만 열 수 있어서 이미지를 미리 받아 둔다
+  // 공유 창은 탭한 순간에만 열 수 있어서 이미지를 미리 받아 둔다 (요청은 5장에서 이미 시작됨)
   useEffect(() => {
-    const controller = new AbortController();
+    let cancelled = false;
     let url = '';
-    const load = async () => {
-      setCard({ status: 'loading' });
-      try {
-        const query = new URLSearchParams({ player: viewer, hits: String(hits), asked: String(asked) });
-        const response = await fetch(`/api/sequence/recap/${story.year}/card?${query}`, { signal: controller.signal });
-        if (!response.ok) throw new Error(`카드 응답 ${response.status}`);
-        const blob = await response.blob();
-        if (controller.signal.aborted) return;
+    setCard({ status: 'loading' });
+    loadCard(story.year, viewer, hits, asked).then(
+      (blob) => {
+        if (cancelled) return;
         url = URL.createObjectURL(blob);
         setCard({ status: 'ready', url, file: new File([blob], `sequence-recap-${story.year}.png`, { type: 'image/png' }) });
-      } catch (error) {
-        if (controller.signal.aborted) return;
+      },
+      (error) => {
+        if (cancelled) return;
         console.error('공유 카드 불러오기 오류:', error);
         setCard({ status: 'error' });
       }
-    };
-    void load();
+    );
     return () => {
-      controller.abort();
+      cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
   }, [viewer, hits, asked, story.year, attempt]);

@@ -9,6 +9,8 @@ import { Player, Story } from '@/utils/recap2026/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// 이미지 렌더링이 무료 플랜 기본 제한(10초)을 넘길 수 있다
+export const maxDuration = 60;
 
 const FONT_DIR = path.join(process.cwd(), 'src/components/recap/2026/fonts');
 const PAPER = '#F4ECDC';
@@ -76,6 +78,7 @@ function PersonalPanel({ story, player }: { story: Story; player: Player }) {
         />
       )}
       <Row label="최장 연승" value={`${me.winStreak}연승`} />
+      {me.loseRun.length > 0 && <Row label="최장 연패" value={`${me.loseRun.length}연패`} />}
     </div>
   );
 }
@@ -109,18 +112,11 @@ function StandingsPanel({ story }: { story: Story }) {
   );
 }
 
-const readCount = (value: string | null) => {
-  const count = Number(value);
-  return Number.isInteger(count) && count >= 0 && count <= 3 ? count : 0;
-};
-
 // GET: 공유용 요약 카드 이미지 (1080×1920)
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const player = RECAP_PLAYERS.find((candidate) => candidate === searchParams.get('player'));
-    const asked = readCount(searchParams.get('asked'));
-    const hits = Math.min(asked, readCount(searchParams.get('hits')));
 
     const [story, black, semiBold] = await Promise.all([
       loadStory2026(),
@@ -130,7 +126,6 @@ export async function GET(request: Request) {
     if (!story) return new Response('2026년 게임 데이터가 없습니다.', { status: 404 });
 
     const { games, meetings } = story.totals;
-    const footer = asked > 0 ? `예측 ${asked}개 중 ${hits}개 적중` : '';
 
     return new ImageResponse(
       (
@@ -154,7 +149,7 @@ export async function GET(request: Request) {
               <span style={{ fontSize: 400, lineHeight: 1, letterSpacing: -20 }}>{String(games)}</span>
               <span style={{ margin: '0 0 48px 28px', fontSize: 100 }}>판</span>
             </div>
-            <div style={{ display: 'flex', fontSize: 46 }}>{`${meetings}번 만나서, 다섯이 함께`}</div>
+            <div style={{ display: 'flex', fontSize: 46 }}>{`${meetings}번 모여서 다섯이 함께`}</div>
           </div>
 
           <div
@@ -163,8 +158,7 @@ export async function GET(request: Request) {
               padding: '60px 56px 34px',
               borderRadius: 44,
               background: PAPER,
-              color: INK,
-              boxShadow: '0 30px 60px rgba(0,0,0,.35)'
+              color: INK
             }}
           >
             {player ? <PersonalPanel story={story} player={player} /> : <StandingsPanel story={story} />}
@@ -179,13 +173,14 @@ export async function GET(request: Request) {
                 </div>
               ))}
             </div>
-            <div style={{ display: 'flex', height: 60, marginTop: 34, fontSize: 42, color: DIM }}>{footer}</div>
           </div>
         </div>
       ),
       {
         width: 1080,
         height: 1920,
+        // 카드는 보는 사람별 6종류뿐이라 CDN에 두고 쓴다. 기록이 바뀌면 길어야 10분 뒤 반영
+        headers: { 'cache-control': 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400' },
         fonts: [
           { name: 'Pretendard', data: black, weight: 900, style: 'normal' },
           { name: 'Pretendard', data: semiBold, weight: 600, style: 'normal' }

@@ -84,7 +84,7 @@ function PersonalPanel({ story, player }: { story: Story; player: Player }) {
           width: '100%',
           overflow: 'hidden',
           borderRadius: 44,
-          background: `linear-gradient(140deg, #FBE3E1 0%, ${PAPER} 28%, #E4F3E6 58%, #DDEBFA 82%, #F6E4F4 100%)`,
+          background: PAPER,
           color: INK
         }}
       >

@@ -407,6 +407,29 @@
 /* 2장 */
 .pair { display: inline-flex; }
 .pair > :last-child { margin-left: -0.6em; }
+.teamRanks { display: grid; gap: min(6px, 0.7cqh); width: 100%; }
+.teamRanks li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: min(46px, 5.7cqh);
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.2);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.teamRanks li > :not(.teamBar) { position: relative; }
+.teamRanks li > b { width: 1.3em; font-weight: 800; }
+.teamRanks li:first-child > b { color: var(--gold); }
+.teamRanks small { color: var(--on-felt-dim); font-size: 13px; font-weight: 500; }
+.teamRanks strong { width: 3.3em; font-weight: 800; text-align: right; }
+.teamRankName { flex: 1; white-space: nowrap; }
+.teamBar { position: absolute; inset: 0 auto 0 0; background: rgb(247 243 234 / 0.13); transform-origin: left; animation: grow 600ms ease-out backwards; }
+@keyframes grow { from { transform: scaleX(0); } }
 .teamCard {
   position: relative;
   width: min(100%, 46cqh);
@@ -601,8 +624,8 @@
 }
 .runnerRate { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .scrub { position: relative; width: 100%; height: 52px; padding: 17px 0; touch-action: none; cursor: grab; }
-.scrub svg { display: block; width: 100%; height: 18px; border-radius: 5px; background: #0a2c21; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.6); }
-.unranked { fill: #7f8d85; }
+.scrubTrack { display: block; height: 18px; overflow: hidden; border-radius: 5px; background: #0a2c21; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.6); }
+.scrubTrack > span { display: block; height: 100%; background: var(--gold); }
 .thumb {
   position: absolute;
   top: 6px;
@@ -614,9 +637,7 @@
   box-shadow: var(--shadow);
 }
 .scrubLocked { cursor: default; }
-.scrubLocked .thumb { background: var(--gold); }
-.stampLine { display: flex; justify-content: flex-end; gap: 10px; width: 100%; margin-top: -14px; color: var(--on-felt-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
-.stampLine > :first-child:not(:last-child) { margin-right: auto; }
+.stampLine { width: 100%; margin-top: -14px; color: var(--on-felt-dim); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
 .crowned { box-shadow: 0 0 0 6px var(--gold), 0 14px 30px rgb(0 0 0 / 0.4); animation: drop var(--drop); }
 .standings { display: grid; gap: 7px; width: min(100%, 290px); font-size: 17px; }
 .standings li { display: flex; align-items: center; gap: 11px; }
@@ -624,27 +645,49 @@
 .standings strong { font-weight: 800; font-variant-numeric: tabular-nums; }
 .lateChanges { color: var(--on-felt-dim); font-size: 14px; line-height: 1.55; text-align: center; text-wrap: balance; }
 
+.flow { width: 100%; padding: 4px 88px 30px 36px; touch-action: pan-y; cursor: grab; }
+.flowPlot { position: relative; height: min(46cqh, 400px); }
+.flowPlot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.flowPlot polyline { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.flowCursor { stroke: rgb(247 243 234 / 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.flowGrid {
+  position: absolute;
+  inset-inline: -36px 0;
+  border-top: 1px solid rgb(247 243 234 / 0.16);
+  color: var(--on-felt-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.flowHead {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 5px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+.flowHead b { font-weight: 800; text-shadow: 0 0 4px var(--felt), 0 0 4px var(--felt); }
+.flowMonth { position: absolute; top: calc(100% + 8px); color: var(--on-felt-dim); font-size: 13px; white-space: nowrap; transform: translateX(-50%); }
+.flowMonthOn { color: var(--on-felt); font-weight: 800; }
+.flowHint { color: var(--on-felt-dim); font-size: 14px; }
+
 /* 5장 */
 .meCard {
-  --rx: 0deg;
-  --ry: 0deg;
-  --mx: 50%;
-  --my: 50%;
   width: min(100%, 320px, 48cqh);
   aspect-ratio: 5 / 7.6;
   perspective: 900px;
-  touch-action: pan-y;
 }
 .meInner {
   position: relative;
   display: block;
   width: 100%;
   height: 100%;
-  transform: rotateX(var(--rx)) rotateY(var(--ry));
   transform-style: preserve-3d;
   transition: transform var(--flip);
 }
-.meCardFlipped .meInner { transform: rotateX(var(--rx)) rotateY(calc(180deg + var(--ry))); }
+.meCardFlipped .meInner { transform: rotateY(180deg); }
 .meFront,
 .meBack {
   position: absolute;
@@ -703,17 +746,6 @@
 .meStatBad .meStatLabel i { color: #d64545; }
 .meStat b { font-size: 15px; font-weight: 900; line-height: 1.2; letter-spacing: -0.02em; }
 .meStatDetail { font-size: 10.5px; line-height: 1.3; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.holo {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / 0.55), transparent 42%),
-    repeating-linear-gradient(115deg, #ff9d9d 0 6%, #ffe79a 9% 14%, #a5f2c0 17% 22%, #9fd8ff 25% 30%, #ff9d9d 34%) var(--mx) var(--my) / 220% 220%;
-  mix-blend-mode: multiply;
-  opacity: 0.32;
-  pointer-events: none;
-}
 
 /* 피날레 */
 .sequence { position: absolute; inset: 0; display: grid; place-items: center; }
@@ -755,6 +787,13 @@
   .lanes { --row: 7.4cqh; }
   .runnerChip { width: calc(var(--row) - 14px); }
   .stampLine { margin-top: -10px; }
+  /* 기록 네 줄이 문구와 버튼에 가리지 않게 남은 높이에 맞춘다 */
+  .meCard { width: min(100%, 320px); height: calc(100% - 12px); max-height: 450px; aspect-ratio: auto; }
+  .meBand { padding: 11px 16px 8px; }
+  .meTitle { margin-top: 6px; font-size: 25px; }
+  .meReason { margin-top: 1px; }
+  .meHero { margin-top: 6px; padding: 5px 12px; }
+  .meStat { gap: 0; padding: 5px 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

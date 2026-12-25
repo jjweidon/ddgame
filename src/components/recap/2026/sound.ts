@@ -152,6 +152,55 @@ class RecapSound {
     );
   }
 
+  /** 1위 공개: 짧은 '짜' 뒤에 길게 울리는 '잔' */
+  tada() {
+    const { context, master, noise } = this;
+    if (!context || !master || !noise) return;
+    const now = context.currentTime + 0.03;
+    this.brass([55, 67, 71, 74, 79], now, 0.13, 0.075);
+    this.brass([48, 60, 67, 72, 76, 84], now + 0.19, 1.7, 0.085);
+
+    const cymbal = context.createBufferSource();
+    cymbal.buffer = noise;
+    cymbal.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 5500;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.16, now + 0.19);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.7);
+    cymbal.connect(filter).connect(gain).connect(master);
+    cymbal.start(now + 0.19);
+    cymbal.stop(now + 1.72);
+  }
+
+  /** 음을 살짝 어긋나게 겹치고 밝기를 여닫아 관악기처럼 낸다 */
+  private brass(notes: number[], at: number, duration: number, volume: number) {
+    const context = this.context!;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(700, at);
+    filter.frequency.exponentialRampToValueAtTime(4200, at + 0.05);
+    filter.frequency.exponentialRampToValueAtTime(1100, at + duration);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + 0.025);
+    gain.gain.setValueAtTime(volume, at + duration * 0.4);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    filter.connect(gain).connect(this.master!);
+    for (const note of notes) {
+      for (const detune of [-6, 6]) {
+        const oscillator = context.createOscillator();
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.value = frequencyOf(note);
+        oscillator.detune.value = detune;
+        oscillator.connect(filter);
+        oscillator.start(at);
+        oscillator.stop(at + duration + 0.02);
+      }
+    }
+  }
+
   /** 오르골처럼 또렷하게 울리고 사라지는 음 */
   private pluck(output: AudioNode, note: number, at: number, duration: number, volume: number) {
     const context = this.context!;

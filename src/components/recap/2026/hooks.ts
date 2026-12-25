@@ -1,4 +1,4 @@
-import { RefObject, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -97,39 +97,5 @@ export function useHoldCounter(max: number, onStep: (count: number) => void) {
       onKeyUp: release,
       onBlur: release
     }
-  };
-}
-
-/** 포인터 위치를 CSS 변수(--rx, --ry, --mx, --my)로 넘겨 카드를 기울인다 */
-export function useTilt(ref: RefObject<HTMLElement | null>, enabled: boolean) {
-  const apply = useCallback(
-    (x: number, y: number) => {
-      const element = ref.current;
-      if (!element || !enabled) return;
-      element.style.setProperty('--ry', `${(x - 0.5) * 24}deg`);
-      element.style.setProperty('--rx', `${(0.5 - y) * 24}deg`);
-      element.style.setProperty('--mx', `${x * 100}%`);
-      element.style.setProperty('--my', `${y * 100}%`);
-    },
-    [ref, enabled]
-  );
-
-  useEffect(() => {
-    if (!enabled) return;
-    const clamp = (value: number) => Math.min(1, Math.max(0, value));
-    const onOrientation = (event: DeviceOrientationEvent) => {
-      if (event.beta === null || event.gamma === null) return;
-      apply(clamp(0.5 + event.gamma / 50), clamp(0.5 + (event.beta - 45) / 50));
-    };
-    window.addEventListener('deviceorientation', onOrientation);
-    return () => window.removeEventListener('deviceorientation', onOrientation);
-  }, [apply, enabled]);
-
-  return {
-    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
-      const box = event.currentTarget.getBoundingClientRect();
-      apply((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
-    },
-    onPointerLeave: () => apply(0.5, 0.5)
   };
 }

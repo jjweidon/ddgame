@@ -17,7 +17,7 @@ import { buildStreaks, describeRun, longestRun } from './streaks';
 import { buildThrone, buildTimeline, dailyLeaders } from './throne';
 import { buildTitles } from './titles';
 import {
-  DayResult,
+  MeetingResult,
   Meeting,
   NumberedGame,
   Player,
@@ -48,14 +48,17 @@ const groupBy = <T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> =>
 };
 
 /** 기존 Recap과 같은 기준: 직전 판과 7일 넘게 벌어지면 새로운 만남 */
-function buildMeetings(games: NumberedGame[]): Meeting[] {
+function groupMeetings(games: NumberedGame[]): NumberedGame[][] {
   const groups: NumberedGame[][] = [];
   for (const game of games) {
     const current = groups[groups.length - 1];
     if (current && game.at - current[current.length - 1].at <= MEETING_GAP) current.push(game);
     else groups.push([game]);
   }
+  return groups;
+}
 
+function buildMeetings(groups: NumberedGame[][]): Meeting[] {
   return groups.map((played, index) => {
     const rates = RECAP_PLAYERS.map((player) => ({
       player,
@@ -122,7 +125,7 @@ function buildPlayerSummaries(
   games: NumberedGame[],
   source: ReturnType<typeof sortPenalties>,
   finalOrder: Player[]
-): Record<Player, Omit<PlayerSummary, 'prev' | 'leadDays' | 'bestDay' | 'worstDay'>> {
+): Record<Player, Omit<PlayerSummary, 'prev' | 'leadDays' | 'bestMeeting' | 'worstMeeting'>> {
   return perPlayer((player) => {
     const mine = games.filter((game) => hasPlayer(game, player));
     const { wins, total: played } = rateOf(mine, player);
@@ -148,20 +151,20 @@ function buildPlayerSummaries(
   });
 }
 
-const MIN_DAY_GAMES = 5;
+const MIN_MEETING_GAMES = 5;
 
 /**
- * 그 사람이 5판 이상 한 날마다 하루 성적을 매긴다.
+ * 그 사람이 5판 이상 한 모임마다 성적을 매긴다. 여러 날 이어진 모임도 하나로 본다.
  * 누적 승률 변화만 보면 판 수가 적은 연초가 늘 뽑혀서,
  * 순승수(승−패)를 바탕으로 순위가 한 칸 오를 때마다 2점을 더한다. 동점이면 승률 변화로 가린다.
  */
-function dayResults(games: NumberedGame[], timeline: TimelineEntry[], player: Player) {
-  const results: Array<DayResult & { score: number }> = [];
-  for (const [date, dayGames] of groupBy(games, (game) => koreaDate(game.at))) {
-    const mine = dayGames.filter((game) => hasPlayer(game, player));
-    if (mine.length < MIN_DAY_GAMES) continue;
-    const firstNo = dayGames[0].no;
-    const lastNo = dayGames[dayGames.length - 1].no;
+function meetingResults(groups: NumberedGame[][], timeline: TimelineEntry[], player: Player) {
+  const results: Array<MeetingResult & { score: number }> = [];
+  for (const played of groups) {
+    const mine = played.filter((game) => hasPlayer(game, player));
+    if (mine.length < MIN_MEETING_GAMES) continue;
+    const firstNo = played[0].no;
+    const lastNo = played[played.length - 1].no;
     const before = timeline[firstNo - 2];
     const after = timeline[lastNo - 1];
     const rankFrom = before?.ranks?.[player] ?? null;
@@ -170,19 +173,27 @@ function dayResults(games: NumberedGame[], timeline: TimelineEntry[], player: Pl
     const rate = rateOf(mine, player);
     const net = rate.wins * 2 - rate.total;
     const rankGain = rankFrom !== null && rankTo !== null ? rankFrom - rankTo : 0;
-    results.push({ date, ...rate, rankFrom, rankTo, change, score: net + rankGain * 2 + change / 100 });
+    results.push({
+      from: koreaDate(played[0].at),
+      to: koreaDate(played[played.length - 1].at),
+      ...rate,
+      rankFrom,
+      rankTo,
+      change,
+      score: net + rankGain * 2 + change / 100
+    });
   }
   return results;
 }
 
-const pickDay = (days: Array<DayResult & { score: number }>, sign: 1 | -1): DayResult | null => {
+const pickMeeting = (results: Array<MeetingResult & { score: number }>, sign: 1 | -1): MeetingResult | null => {
   const best = maxBy(
-    days.filter((day) => day.score * sign > 0),
-    (day) => day.score * sign
+    results.filter((result) => result.score * sign > 0),
+    (result) => result.score * sign
   );
   if (!best) return null;
-  const { score: _score, ...day } = best;
-  return day;
+  const { score: _score, ...result } = best;
+  return result;
 };
 
 /** 한 해의 경기와 패널티, 비교할 지난해 기록으로 Recap 장면 데이터를 만든다 */
@@ -194,6 +205,7 @@ export function buildStory(year: number, current: YearSource, previous: YearSour
   const prevPenalties = sortPenalties(previous.penalties);
 
   const { timeline, startNo, finalOrder } = buildTimeline(games, penalties);
+  const meetingGames = groupMeetings(games);
   const leaders = [...dailyLeaders(timeline).values()];
   const prevSummaries = buildPlayerSummaries(
     prevGames,
@@ -208,14 +220,14 @@ export function buildStory(year: number, current: YearSource, previous: YearSour
       ...summaries[player],
       prev: total > 0 ? { wins, total, winrate, rank } : null,
       leadDays: leaders.filter((leader) => leader === player).length,
-      bestDay: pickDay(dayResults(games, timeline, player), 1),
-      worstDay: pickDay(dayResults(games, timeline, player), -1)
+      bestMeeting: pickMeeting(meetingResults(meetingGames, timeline, player), 1),
+      worstMeeting: pickMeeting(meetingResults(meetingGames, timeline, player), -1)
     };
   });
 
   const byDay = [...groupBy(games, (game) => koreaDate(game.at))];
   const [date, dayGames] = maxBy(byDay, ([, played]) => played.length)!;
-  const meetings = buildMeetings(games);
+  const meetings = buildMeetings(meetingGames);
 
   return {
     year,

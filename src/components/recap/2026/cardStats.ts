@@ -1,5 +1,5 @@
-import { DayResult, Player, Story, Streak } from '@/utils/recap2026/types';
-import { dayLabel, nameOf, oneDecimal, rangeLabel, whole } from './format';
+import { MeetingResult, Player, Story, Streak } from '@/utils/recap2026/types';
+import { nameOf, oneDecimal, rangeLabel, whole } from './format';
 
 export interface CardStat {
   label: string;
@@ -17,14 +17,14 @@ const streak = (label: string, run: Streak, unit: string): CardStat =>
     ? { label, value: `${run.length}${unit}`, detail: rangeLabel(run.from, run.to) }
     : { label, value: EMPTY, detail: '' };
 
-const day = (label: string, result: DayResult | null): CardStat => {
+const meeting = (label: string, result: MeetingResult | null): CardStat => {
   if (!result) return { label, value: EMPTY, detail: '' };
   const record = `${result.wins}승 ${result.total - result.wins}패`;
   const moved =
     result.rankFrom !== null && result.rankTo !== null && result.rankFrom !== result.rankTo
       ? ` · ${result.rankFrom}→${result.rankTo}위`
       : '';
-  return { label, value: dayLabel(result.date), detail: record + moved };
+  return { label, value: rangeLabel(result.from, result.to), detail: record + moved };
 };
 
 const person = (label: string, rate: { player: Player; winrate: number } | null, suffix: string): CardStat =>
@@ -38,7 +38,7 @@ export function cardStats(story: Story, player: Player) {
     [person('최고의 파트너', me.partner, '같은 팀'), person('최악의 파트너', me.worstPartner, '같은 팀')],
     [person('유리한 상대', me.prey, '상대로'), person('버거운 상대', me.nemesis, '상대로')],
     [streak('최장 연승', me.winRun, '연승'), streak('최장 연패', me.loseRun, '연패')],
-    [day('최고의 날', me.bestDay), day('최악의 날', me.worstDay)]
+    [meeting('최고의 날', me.bestMeeting), meeting('최악의 날', me.worstMeeting)]
   ];
   return {
     winrate: `${oneDecimal(me.winrate)}%`,

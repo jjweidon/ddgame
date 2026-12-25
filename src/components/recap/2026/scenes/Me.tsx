@@ -1,40 +1,34 @@
 'use client';
 
-import { CSSProperties, useEffect, useRef, useState } from 'react';
+import { CSSProperties, useEffect, useState } from 'react';
 import { Player } from '@/utils/recap2026/types';
 import { loadCard } from '../card';
 import { cardStats } from '../cardStats';
 import { useRecap } from '../context';
 import { nameOf, oneDecimal } from '../format';
-import { useTilt } from '../hooks';
 import { Button, Chip, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
 import { CHIPS } from '../theme';
 import styles from '../recap.module.css';
 
 function TitleCard({ player, flipped, onFlip }: { player: Player; flipped: boolean; onFlip: () => void }) {
-  const { story, reduced } = useRecap();
-  const ref = useRef<HTMLButtonElement>(null);
-  const tilt = useTilt(ref, !reduced);
+  const { story } = useRecap();
   const title = story.titles[player];
   const stats = cardStats(story, player);
 
   return (
     <button
-      ref={ref}
       type="button"
       className={cx(styles.meCard, flipped && styles.meCardFlipped)}
       style={{ '--chip': CHIPS[player].color } as CSSProperties}
       aria-label={flipped ? `${nameOf(player)} 카드, 다시 뒤집기` : `${nameOf(player)} 카드 뒤집어 칭호 보기`}
       onClick={onFlip}
-      {...tilt}
     >
       <span className={styles.meInner}>
         <span className={styles.meFront}>
           <span className={styles.meCorner}>{nameOf(player)}</span>
           <Chip player={player} size="62%" />
           <span className={cx(styles.meCorner, styles.meCornerEnd)}>{nameOf(player)}</span>
-          <span className={styles.holo} />
         </span>
         <span className={styles.meBack}>
           <span className={styles.meBand}>
@@ -71,7 +65,6 @@ function TitleCard({ player, flipped, onFlip }: { player: Player; flipped: boole
               </span>
             ))}
           </span>
-          <span className={styles.holo} />
         </span>
       </span>
     </button>
@@ -102,7 +95,7 @@ export function Me() {
   return (
     <Scene
       title={flipped ? `${nameOf(player)}의 2026` : `${nameOf(player)}의 칭호는?`}
-      note={flipped ? '카드를 손가락으로 문질러 보세요' : '카드를 눌러서 뒤집어 보세요'}
+      note={flipped ? '올해의 칭호와 기록' : '카드를 눌러서 뒤집어 보세요'}
       done={flipped}
       actions={flipped ? <Button onClick={complete}>마지막 칩 놓기</Button> : <Button onClick={flip}>뒤집기</Button>}
     >

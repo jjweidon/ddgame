@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@/utils/recap2026/types';
 import { useRecap } from '../context';
-import { teamName, timeLabel, whole } from '../format';
+import { oneDecimal, teamName, timeLabel, whole } from '../format';
 import { animate, easeOut, prepareCanvas } from '../hooks';
 import { Button, Chip, Odometer, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
@@ -123,7 +123,7 @@ function BestTeam({ onNext }: { onNext: () => void }) {
       note={stage === 'back' ? `한 팀으로 ${best.total}판` : `${story.teams.length}개 조합 중 승률 1등`}
       actions={
         stage === 'back' ? (
-          <Button onClick={onNext}>라이벌 보기</Button>
+          <Button onClick={onNext}>다른 팀도 보기</Button>
         ) : (
           <Button quiet disabled={stage === 'front'} onClick={() => setStage('front')}>
             한 번에 보기
@@ -158,6 +158,38 @@ function BestTeam({ onNext }: { onNext: () => void }) {
           />
         )}
       </div>
+    </Scene>
+  );
+}
+
+/** 1위 공개 뒤에 보여 주는 전체 팀 순위 */
+function AllTeams({ onNext }: { onNext: () => void }) {
+  const { story } = useRecap();
+  return (
+    <Scene
+      title="팀 승률 순위"
+      note={`올해 나온 ${story.teams.length}개 조합 전부`}
+      done
+      actions={<Button onClick={onNext}>{story.rivalry ? '라이벌 보기' : '칩 놓기'}</Button>}
+    >
+      <ol className={styles.teamRanks}>
+        {story.teams.map((team, index) => (
+          <li key={team.key}>
+            <span
+              className={styles.teamBar}
+              style={{ width: `${team.winrate}%`, animationDelay: `${index * 60}ms` }}
+              aria-hidden="true"
+            />
+            <b>{index + 1}</b>
+            <Pair players={team.players} size="26px" />
+            <span className={styles.teamRankName}>{teamName(team.players)}</span>
+            <small>
+              {team.wins}승 {team.total - team.wins}패
+            </small>
+            <strong>{oneDecimal(team.winrate)}%</strong>
+          </li>
+        ))}
+      </ol>
     </Scene>
   );
 }
@@ -250,8 +282,9 @@ function Rivals() {
 
 export function Teams() {
   const { story, complete } = useRecap();
-  const [phase, setPhase] = useState<'best' | 'rivals'>('best');
+  const [phase, setPhase] = useState<'best' | 'all' | 'rivals'>('best');
 
   if (phase === 'rivals') return <Rivals />;
-  return <BestTeam onNext={() => (story.rivalry ? setPhase('rivals') : complete())} />;
+  if (phase === 'all') return <AllTeams onNext={() => (story.rivalry ? setPhase('rivals') : complete())} />;
+  return <BestTeam onNext={() => setPhase('all')} />;
 }

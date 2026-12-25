@@ -8,8 +8,8 @@ import { useRecap } from '../context';
 import { championOf, nameOf, oneDecimal, teamName, timeLabel } from '../format';
 import { Button, Chip, GoldBurst, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
-import { CHIPS } from '../theme';
 import styles from '../recap.module.css';
+import { RankFlow, flowPoints } from './RankFlow';
 
 const SKIP_REPLAY_MS = 2500;
 
@@ -147,19 +147,11 @@ function Race({ onDone }: { onDone: () => void }) {
   const scrubTo = (clientX: number) => {
     const box = track.current!.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
-    goTo(Math.min(lock.stopNo, Math.round(ratio * total)));
+    goTo(Math.min(lock.stopNo, first + Math.round(ratio * (total - first))));
   };
 
-  // 지나온 판까지만 그때의 1위 색으로 칠한다. 아직 안 본 구간은 비워 둔다
-  const reign = useMemo(() => {
-    const bounds = [{ no: first, player: null as Player | null }, ...lock.changes, { no: total + 1, player: null }];
-    return bounds.slice(0, -1).map((segment, i) => ({
-      from: segment.no,
-      to: bounds[i + 1].no,
-      player: segment.player ?? RECAP_PLAYERS.find((player) => timeline[first - 1].ranks?.[player] === 1) ?? null
-    }));
-  }, [first, lock.changes, timeline, total]);
-
+  // 막대는 순위 집계가 시작되는 판부터 마지막 판까지
+  const position = `${((current - first) / Math.max(1, total - first)) * 100}%`;
   const remaining = total - current;
   const locked = inFinale && lock.locked;
 
@@ -268,42 +260,31 @@ function Race({ onDone }: { onDone: () => void }) {
           goTo(Math.min(lock.stopNo, current + (forward ? step : -step)));
         }}
       >
-        <svg viewBox={`0 0 ${total} 10`} preserveAspectRatio="none" aria-hidden="true">
-          <rect x="0" y="0" width={first} height="10" className={styles.unranked} />
-          {reign.map(
-            (segment) =>
-              segment.player &&
-              segment.from <= reached && (
-                <rect
-                  key={segment.from}
-                  x={segment.from - 1}
-                  y="0"
-                  width={Math.min(segment.to, reached + 1) - segment.from}
-                  height="10"
-                  fill={CHIPS[segment.player].color}
-                />
-              )
-          )}
-        </svg>
-        <span className={styles.thumb} style={{ left: `${(current / total) * 100}%` }} />
+        <span className={styles.scrubTrack} aria-hidden="true">
+          <span style={{ width: position }} />
+        </span>
+        <span className={styles.thumb} style={{ left: position }} />
       </div>
       <p className={styles.stampLine}>
-        {(lock.startNo ?? 1) > 1 && <span>회색은 순위 집계 전</span>}
-        <span>
-          {current}번째 판 · {timeLabel(entry.at)}
-        </span>
+        {current}번째 판 · {timeLabel(entry.at)}
       </p>
     </Scene>
   );
 }
 
-function Result() {
+function Result({ onNext }: { onNext?: () => void }) {
   const { story, complete, announce } = useRecap();
   const champion = championOf(story);
   const standings = [...RECAP_PLAYERS].sort((a, b) => story.perPlayer[a].rank - story.perPlayer[b].rank);
   const name = nameOf(champion);
   const gap = story.perPlayer[champion].winrate - story.perPlayer[standings[1]].winrate;
   const late = story.lock.locked ? story.lock.changes.filter((change) => change.no > story.lock.stopNo) : [];
+
+  useEffect(() => {
+    getSound().stopAmbient();
+    getSound().tada();
+    vibrate([30, 60, 120]);
+  }, []);
 
   useEffect(() => {
     announce(`2026년 1위는 ${name}, 승률 ${oneDecimal(story.perPlayer[champion].winrate)}퍼센트입니다.`);
@@ -314,7 +295,7 @@ function Result() {
       title={`올해 1위는 ${name}`}
       note={`2위와 ${oneDecimal(gap)}%p 차이`}
       done
-      actions={<Button onClick={complete}>칩 놓기</Button>}
+      actions={<Button onClick={onNext ?? complete}>{onNext ? '모임별 순위 변동 보기' : '칩 놓기'}</Button>}
     >
       <Chip player={champion} size="38cqw" className={styles.crowned} />
       <ol className={styles.standings}>
@@ -337,11 +318,15 @@ function Result() {
 }
 
 export function Throne() {
-  const [phase, setPhase] = useState<'race' | 'result'>('race');
+  const { story } = useRecap();
+  const [phase, setPhase] = useState<'race' | 'result' | 'flow'>('race');
   const finish = useCallback(() => setPhase('result'), []);
 
   // 잠금 지점에서 멈춘 배경음은 이 장을 떠날 때 되살린다
   useEffect(() => () => getSound().startAmbient(), []);
 
-  return phase === 'race' ? <Race onDone={finish} /> : <Result />;
+  if (phase === 'race') return <Race onDone={finish} />;
+  if (phase === 'flow') return <RankFlow />;
+  // 모임이 하나뿐이면 이을 점이 없으므로 차트를 건너뛴다
+  return <Result onNext={flowPoints(story).length > 1 ? () => setPhase('flow') : undefined} />;
 }

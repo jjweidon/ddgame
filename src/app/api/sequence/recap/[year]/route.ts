@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Game from '@/models/Game';
+import Penalty from '@/models/Penalty';
 import { calculateRecapStats } from '@/utils/recapStats';
 
 // GET: 해당 연도의 Recap 통계 데이터 제공
@@ -25,12 +26,16 @@ export async function GET(
     const startDateTime = new Date(`${year}-01-01T00:00:00+09:00`);
     const endDateTime = new Date(`${year}-12-31T23:59:59+09:00`);
     
-    const games = await Game.find({
-      createdAt: {
-        $gte: startDateTime,
-        $lte: endDateTime
-      }
-    }).sort({ createdAt: 1 });
+    const createdAt = { $gte: startDateTime, $lte: endDateTime };
+
+    // 카탄 기록은 제외한다 (gameType이 없는 구문서는 sequence로 간주)
+    const [games, penalties] = await Promise.all([
+      Game.find({
+        createdAt,
+        $or: [{ gameType: 'sequence' }, { gameType: { $exists: false } }]
+      }).sort({ createdAt: 1 }),
+      Penalty.find({ createdAt }).sort({ createdAt: 1 })
+    ]);
     
     if (games.length === 0) {
       return NextResponse.json(
@@ -40,7 +45,7 @@ export async function GET(
     }
     
     // Recap 통계 계산
-    const recapStats = calculateRecapStats(games, year);
+    const recapStats = calculateRecapStats(games, year, penalties);
     
     if (!recapStats) {
       return NextResponse.json(

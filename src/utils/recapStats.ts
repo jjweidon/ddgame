@@ -1,6 +1,13 @@
 import { IGame } from '../models/Game';
+import { IPenalty } from '../models/Penalty';
 import { calculatePlayerStats, calculateTeamStats, getSortedPlayerStats, getSortedTeamStats, calculateWinrate } from './gameStats';
 import { getTeamKey, getTeamName } from './teamOrder';
+
+// 서버 시간대와 무관하게 한국 시간(UTC+9) 기준 연/월을 구한다
+const getKoreaYearMonth = (date: Date): { year: number; month: number } => {
+  const koreaTime = new Date(date.getTime() + (9 * 60 * 60 * 1000));
+  return { year: koreaTime.getUTCFullYear(), month: koreaTime.getUTCMonth() + 1 };
+};
 
 const getValidTeamKey = (team?: string[]): string | null => {
   if (!Array.isArray(team) || team.length !== 2) return null;
@@ -120,7 +127,7 @@ const getWeekOfYear = (date: Date): { year: number; month: number; week: number;
 };
 
 // 기간별 통계 계산 (연속 플레이 기준)
-export const calculatePeriodStats = (games: IGame[]) => {
+export const calculatePeriodStats = (games: IGame[], penalties: IPenalty[] = []) => {
   if (games.length === 0) return [];
 
   const sortedGames = [...games].sort((a, b) => 
@@ -176,6 +183,16 @@ export const calculatePeriodStats = (games: IGame[]) => {
   }> = [];
 
   const cumulativeGames: IGame[] = [];
+  const cumulativePenalties: IPenalty[] = [];
+
+  // 패널티는 부여 시점에 진행 중이던(또는 직전) 만남에 속한다. 첫 만남 이전 것은 첫 만남에 포함
+  const periodStartTimes = periods.map(period => new Date(period[0].createdAt).getTime());
+  const penaltiesByPeriod: IPenalty[][] = periods.map(() => []);
+  penalties.forEach(penalty => {
+    const penaltyTime = new Date(penalty.createdAt).getTime();
+    const startedCount = periodStartTimes.filter(startTime => startTime <= penaltyTime).length;
+    penaltiesByPeriod[Math.max(0, startedCount - 1)].push(penalty);
+  });
   const validPlayers = ['잡', '큐', '지', '머', '웅'];
 
   periods.forEach((periodGames, index) => {
@@ -207,12 +224,11 @@ export const calculatePeriodStats = (games: IGame[]) => {
     const koreaStartDate = parseKoreaDate(minDateString);
     const koreaEndDate = parseKoreaDate(maxDateString);
     
-    const year = koreaStartDate.getFullYear();
-    const month = koreaStartDate.getMonth() + 1;
+    const { year, month } = getKoreaYearMonth(koreaStartDate);
     const periodKey = `period-${index + 1}`;
     
     // 해당 기간의 등수
-    const periodPlayerStats = calculatePlayerStats(periodGames);
+    const periodPlayerStats = calculatePlayerStats(periodGames, penaltiesByPeriod[index]);
     const periodSortedPlayers = getSortedPlayerStats(periodPlayerStats);
     const periodRankMap = new Map<string, number>();
     periodSortedPlayers.forEach(([player], idx) => {
@@ -226,7 +242,8 @@ export const calculatePeriodStats = (games: IGame[]) => {
 
     // 누적 등수
     cumulativeGames.push(...periodGames);
-    const cumulativePlayerStats = calculatePlayerStats(cumulativeGames);
+    cumulativePenalties.push(...penaltiesByPeriod[index]);
+    const cumulativePlayerStats = calculatePlayerStats(cumulativeGames, cumulativePenalties);
     const cumulativeSortedPlayers = getSortedPlayerStats(cumulativePlayerStats);
     const cumulativeRankMap = new Map<string, number>();
     cumulativeSortedPlayers.forEach(([player], idx) => {
@@ -390,7 +407,7 @@ export const calculateRankChange = (periodStats: Array<{
 };
 
 // Recap 통계 계산
-export const calculateRecapStats = (games: IGame[], year: number) => {
+export const calculateRecapStats = (games: IGame[], year: number, penalties: IPenalty[] = []) => {
   if (games.length === 0) {
     return null;
   }
@@ -399,7 +416,7 @@ export const calculateRecapStats = (games: IGame[], year: number) => {
     new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
 
-  const playerStats = calculatePlayerStats(sortedGames);
+  const playerStats = calculatePlayerStats(sortedGames, penalties);
   const teamStats = calculateTeamStats(sortedGames);
   const sortedPlayerStats = getSortedPlayerStats(playerStats);
   const sortedTeamStats = getSortedTeamStats(teamStats);
@@ -434,7 +451,7 @@ export const calculateRecapStats = (games: IGame[], year: number) => {
   } : null;
 
   // 기간별 통계 (먼저 계산하여 게임이 속한 기간을 찾을 수 있도록)
-  const periodStats = calculatePeriodStats(sortedGames);
+  const periodStats = calculatePeriodStats(sortedGames, penalties);
   const totalPeriods = periodStats.length;
 
   // 게임이 속한 기간 찾기
@@ -541,8 +558,7 @@ export const calculateRecapStats = (games: IGame[], year: number) => {
   // 월별 게임 수
   const monthlyGames: { [month: number]: number } = {};
   sortedGames.forEach(game => {
-    const date = new Date(game.createdAt);
-    const month = date.getMonth() + 1; // 1-12
+    const { month } = getKoreaYearMonth(new Date(game.createdAt));
     monthlyGames[month] = (monthlyGames[month] || 0) + 1;
   });
 

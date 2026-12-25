@@ -28,6 +28,13 @@ const games = [
     href: '/picky',
     available: true,
   },
+  {
+    id: 'album',
+    name: '사진첩',
+    description: '모임·여행 사진 모아보기',
+    href: '/album',
+    available: true,
+  },
 ];
 
 export default function Home() {

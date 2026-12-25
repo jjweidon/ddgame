@@ -53,8 +53,8 @@ export default function HallOfFamePage() {
         const date = new Date(game.createdAt);
         const koreaTime = new Date(date.getTime() + (9 * 60 * 60 * 1000));
         const year = koreaTime.getFullYear();
-        // 현재 연도는 제외하고 지나간 연도만 추가
-        if (year < currentYear) {
+        // 올해 Recap도 연말에 바로 볼 수 있게 현재 연도까지 포함한다
+        if (year <= currentYear) {
           yearsSet.add(year);
         }
       });

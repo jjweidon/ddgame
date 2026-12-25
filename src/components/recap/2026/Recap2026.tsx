@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RECAP_PLAYERS } from '@/utils/recap2026/base';
 import { Player, Story } from '@/utils/recap2026/types';
@@ -21,7 +20,6 @@ import { getSound, vibrate } from './sound';
 import styles from './recap.module.css';
 
 const YEAR = 2026;
-const RELEASE_AT = Date.parse(`${YEAR + 1}-01-01T00:00:00+09:00`);
 const SAVE_KEY = `recap${YEAR}:progress`;
 const EXIT = '/sequence/hall-of-fame';
 const CHAPTERS = [YearGames, Teams, FireIce, Throne, Me];
@@ -230,13 +228,10 @@ function Player2026({ story }: { story: Story }) {
 type Loaded = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; story: Story };
 
 export default function Recap2026() {
-  const preview = useSearchParams().get('preview') === '1';
-  const open = preview || Date.now() >= RELEASE_AT;
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!open) return;
     const controller = new AbortController();
     const load = async () => {
       setLoaded({ status: 'loading' });
@@ -253,11 +248,8 @@ export default function Recap2026() {
     };
     void load();
     return () => controller.abort();
-  }, [open, attempt]);
+  }, [attempt]);
 
-  if (!open) {
-    return <Message title="집계 중" body="마지막 판까지 세고 있어요. 1월 1일 0시에 열려요." />;
-  }
   if (loaded.status === 'loading') return <Message title="카드 섞는 중" body="잠깐만 기다려 주세요" />;
   if (loaded.status === 'error') {
     return (

@@ -44,21 +44,30 @@ export function prepareCanvas(canvas: HTMLCanvasElement) {
 export function useHoldCounter(max: number, onStep: (count: number) => void) {
   const [count, setCount] = useState(0);
   const [holding, setHolding] = useState(false);
+  const countRef = useRef(0);
   const stepRef = useRef(onStep);
   useEffect(() => {
     stepRef.current = onStep;
   });
 
+  // 누르는 순간 바로 하나 올리고, 계속 누르고 있으면 이어서 올린다. 톡톡 쳐도 하나씩 오른다
+  const bump = useCallback(() => {
+    if (countRef.current >= max) return;
+    countRef.current += 1;
+    setCount(countRef.current);
+    stepRef.current(countRef.current);
+  }, [max]);
+
   useEffect(() => {
     if (!holding || count >= max) return;
-    const timer = window.setTimeout(() => {
-      setCount(count + 1);
-      stepRef.current(count + 1);
-    }, count === 0 ? 120 : 260);
+    const timer = window.setTimeout(bump, 260);
     return () => window.clearTimeout(timer);
-  }, [holding, count, max]);
+  }, [holding, count, max, bump]);
 
-  const press = useCallback(() => setHolding(true), []);
+  const press = useCallback(() => {
+    bump();
+    setHolding(true);
+  }, [bump]);
   const release = useCallback(() => setHolding(false), []);
   useEffect(() => {
     window.addEventListener('blur', release);
@@ -68,7 +77,10 @@ export function useHoldCounter(max: number, onStep: (count: number) => void) {
   return {
     count,
     holding: holding && count < max,
-    finish: () => setCount(max),
+    finish: () => {
+      countRef.current = max;
+      setCount(max);
+    },
     handlers: {
       onPointerDown: (event: React.PointerEvent) => {
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -78,7 +90,7 @@ export function useHoldCounter(max: number, onStep: (count: number) => void) {
       onPointerCancel: release,
       onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
       onKeyDown: (event: React.KeyboardEvent) => {
-        if (event.key !== ' ' && event.key !== 'Enter') return;
+        if ((event.key !== ' ' && event.key !== 'Enter') || event.repeat) return;
         event.preventDefault();
         press();
       },

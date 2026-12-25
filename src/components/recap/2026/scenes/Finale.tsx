@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { loadCard } from '../card';
 import { useRecap } from '../context';
-import { scoreGuesses } from '../format';
 import { Button, GoldBurst } from '../kit';
 import { getSound, vibrate } from '../sound';
 import styles from '../recap.module.css';
@@ -11,13 +10,12 @@ import styles from '../recap.module.css';
 type CardState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; file: File; url: string };
 
 export function Finale() {
-  const { story, viewer, guesses, reduced, restart, announce } = useRecap();
+  const { story, viewer, reduced, restart, announce } = useRecap();
   const [showCard, setShowCard] = useState(false);
   const [burst, setBurst] = useState(0);
   const [card, setCard] = useState<CardState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [shareError, setShareError] = useState(false);
-  const { asked, hits } = useMemo(() => scoreGuesses(story, guesses), [story, guesses]);
 
   useEffect(() => {
     announce('시퀀스! 다섯 칩이 이어졌습니다.');
@@ -38,7 +36,7 @@ export function Finale() {
     let cancelled = false;
     let url = '';
     setCard({ status: 'loading' });
-    loadCard(story.year, viewer, hits, asked).then(
+    loadCard(story.year, viewer).then(
       (blob) => {
         if (cancelled) return;
         url = URL.createObjectURL(blob);
@@ -54,7 +52,7 @@ export function Finale() {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [viewer, hits, asked, story.year, attempt]);
+  }, [viewer, story.year, attempt]);
 
   const save = () => {
     if (card.status !== 'ready') return;
@@ -89,9 +87,9 @@ export function Finale() {
   return (
     <section className={styles.scene}>
       <header className={styles.sceneHead}>
-        <h2 className={styles.title}>{asked > 0 ? `예측 ${asked}개 중 ${hits}개 적중` : '올해도 잘 놀았다'}</h2>
+        <h2 className={styles.title}>2026 끝!</h2>
         <p className={styles.note}>
-          {shareError ? '공유하지 못했어요. 저장해서 보내 주세요' : '2026년을 한 장으로 남겨 두세요'}
+          {shareError ? '공유가 안 됐어요. 저장해서 보내 주세요' : '저장해서 단톡방에 올려 주세요'}
         </p>
       </header>
       <div className={styles.sceneBody}>

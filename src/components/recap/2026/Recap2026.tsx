@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RECAP_PLAYERS } from '@/utils/recap2026/base';
 import { Player, Story } from '@/utils/recap2026/types';
 import { Board } from './Board';
-import { Guesses, RecapProvider, RecapValue, Viewer } from './context';
+import { RecapProvider, RecapValue, Viewer } from './context';
 import { recapFont } from './font';
 import { useReducedMotion } from './hooks';
 import { Button, Chip, cx } from './kit';
@@ -29,18 +29,17 @@ interface Progress {
   viewer: Viewer | null;
   /** 0 오프닝, 1~5 챕터, 6 피날레 */
   step: number;
-  guesses: Guesses;
 }
 
-const EMPTY: Progress = { viewer: null, step: 0, guesses: {} };
+const EMPTY: Progress = { viewer: null, step: 0 };
 
 function readProgress(): Progress {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as Partial<Progress> | null;
     const viewer = saved?.viewer;
-    if (!viewer || (viewer !== 'guest' && !RECAP_PLAYERS.includes(viewer as Player))) return EMPTY;
+    if (!viewer || !RECAP_PLAYERS.includes(viewer as Player)) return EMPTY;
     const step = Number.isInteger(saved.step) ? Math.min(FINALE, Math.max(1, saved.step!)) : 1;
-    return { viewer, step, guesses: saved.guesses ?? {} };
+    return { viewer, step };
   } catch {
     return EMPTY;
   }
@@ -119,7 +118,7 @@ function Player2026({ story }: { story: Story }) {
   const [placing, setPlacing] = useState(false);
   const [message, setMessage] = useState('');
   const stage = useRef<HTMLDivElement>(null);
-  const { viewer, step, guesses } = progress;
+  const { viewer, step } = progress;
 
   useEffect(() => {
     if (viewer) writeProgress(progress);
@@ -156,9 +155,7 @@ function Player2026({ story }: { story: Story }) {
       viewer && {
         story,
         viewer,
-        guesses,
         reduced,
-        guess: (patch) => setProgress((current) => ({ ...current, guesses: { ...current.guesses, ...patch } })),
         complete,
         restart: () => {
           setSaved(EMPTY);
@@ -167,10 +164,10 @@ function Player2026({ story }: { story: Story }) {
         },
         announce: setMessage
       },
-    [story, viewer, guesses, reduced, complete]
+    [story, viewer, reduced, complete]
   );
 
-  const enter = useCallback((next: Viewer) => setProgress({ viewer: next, step: 1, guesses: {} }), []);
+  const enter = useCallback((next: Viewer) => setProgress({ viewer: next, step: 1 }), []);
 
   const placed = step === 0 ? 0 : step - 1 + (placing ? 1 : 0);
   const Chapter = CHAPTERS[step - 1];
@@ -211,7 +208,7 @@ function Player2026({ story }: { story: Story }) {
         )}
         {placing && (
           <p className={styles.placing}>
-            {placed === CHAPTERS.length - 1 ? '이제 한 칸' : `${CHAPTERS.length - placed}칸 남았다`}
+            {placed === CHAPTERS.length - 1 ? '마지막 한 칸' : `${CHAPTERS.length - placed}칸 남음`}
           </p>
         )}
         {value && !placing && (

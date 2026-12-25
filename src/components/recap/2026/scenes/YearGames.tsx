@@ -2,7 +2,7 @@
 
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { useRecap } from '../context';
-import { dayLabel, isGamesHit, nameOf, rangeLabel, whole } from '../format';
+import { dayLabel, nameOf, rangeLabel, whole } from '../format';
 import { animate, easeOut, prepareCanvas } from '../hooks';
 import { Button, Chip, Scene } from '../kit';
 import { getSound, vibrate } from '../sound';
@@ -10,15 +10,14 @@ import { CHIPS } from '../theme';
 import styles from '../recap.module.css';
 
 const STACKS = 8;
-const MIN_GUESS = 50;
 
 /** 한 판에 칩 하나씩, 여덟 줄로 쏟아져 쌓인다 */
-function ChipPile({ guess, onDone }: { guess?: number; onDone: () => void }) {
+function ChipPile({ onDone }: { onDone: () => void }) {
   const { story, reduced } = useRecap();
   const ref = useRef<HTMLCanvasElement>(null);
   const doneRef = useRef(onDone);
   const { games } = story.totals;
-  const scale = Math.max(games, guess ?? 0) * 1.1;
+  const scale = games * 1.1;
 
   useEffect(() => {
     doneRef.current = onDone;
@@ -78,11 +77,6 @@ function ChipPile({ guess, onDone }: { guess?: number; onDone: () => void }) {
   return (
     <div className={styles.pile} aria-hidden="true">
       <canvas ref={ref} />
-      {guess !== undefined && (
-        <span className={styles.flag} style={{ bottom: `${(guess / scale) * 100}%` }}>
-          <span>내 예측 {guess}</span>
-        </span>
-      )}
     </div>
   );
 }
@@ -138,7 +132,7 @@ function Tickets() {
         <button type="button" onClick={() => move(-1)} aria-label="앞 티켓">
           ←
         </button>
-        <span>그때 승률이 가장 높았던 사람</span>
+        <span>밀어서 넘기기 · 그날의 MVP</span>
         <button type="button" onClick={() => move(1)} aria-label="다음 티켓">
           →
         </button>
@@ -148,74 +142,29 @@ function Tickets() {
 }
 
 export function YearGames() {
-  const { story, guesses, guess, complete, announce } = useRecap();
+  const { story, complete, announce } = useRecap();
   const { games, prevGames, meetings, days, busiestDay } = story.totals;
-  const [phase, setPhase] = useState<'guess' | 'reveal' | 'tickets'>('guess');
+  const [phase, setPhase] = useState<'reveal' | 'tickets'>('reveal');
   const [settled, setSettled] = useState(false);
-  const [value, setValue] = useState(prevGames || 200);
-  const maxGuess = Math.max(700, prevGames * 2);
-  const picked = guesses.games;
-
-  if (phase === 'guess') {
-    return (
-      <Scene
-        key="guess"
-        title="올해 몇 판 했을까?"
-        note={prevGames > 0 && `작년에는 ${prevGames}판이었어요`}
-        actions={
-          <>
-            <Button
-              onClick={() => {
-                guess({ games: value });
-                setPhase('reveal');
-              }}
-            >
-              {value}판에 걸기
-            </Button>
-            <Button quiet onClick={() => setPhase('reveal')}>
-              한 번에 보기
-            </Button>
-          </>
-        }
-      >
-        <span className={styles.number} aria-hidden="true">
-          {value}
-          <span className={styles.unit}>판</span>
-        </span>
-        <input
-          type="range"
-          className={styles.slider}
-          min={MIN_GUESS}
-          max={maxGuess}
-          value={value}
-          aria-label="올해 판 수 예측"
-          onChange={(event) => setValue(Number(event.target.value))}
-        />
-      </Scene>
-    );
-  }
+  const busiest = `제일 많이 한 날은 ${dayLabel(busiestDay.date)}, ${busiestDay.games}판`;
+  const compared =
+    prevGames > 0 && prevGames !== games
+      ? `작년보다 ${Math.abs(games - prevGames)}판 ${games > prevGames ? '더' : '덜'} 했어요`
+      : busiest;
 
   if (phase === 'reveal') {
-    const difference = picked === undefined ? 0 : games - picked;
-    const verdict =
-      picked === undefined
-        ? null
-        : difference === 0
-          ? '정확히 맞혔어요!'
-          : `${Math.abs(difference)}판 ${difference > 0 ? '더 했어요' : '덜 했어요'}${isGamesHit(story, picked) ? '. 이 정도면 적중!' : ''}`;
     return (
       <Scene
         key="reveal"
-        title="올해의 판"
-        note={settled ? verdict ?? `하루 최다는 ${dayLabel(busiestDay.date)}, ${busiestDay.games}판` : '\u00A0'}
-        actions={settled && <Button onClick={() => setPhase('tickets')}>언제 만났더라?</Button>}
+        title="올해 우리가 한 판"
+        note={settled ? compared : '\u00A0'}
+        actions={settled && <Button onClick={() => setPhase('tickets')}>언제 모였는지 보기</Button>}
       >
         <CountUp to={games} />
         <ChipPile
-          guess={picked}
           onDone={() => {
             setSettled(true);
-            announce(`올해는 모두 ${games}판을 했습니다. ${verdict ?? ''}`);
+            announce(`올해는 모두 ${games}판을 했습니다. ${compared}.`);
           }}
         />
       </Scene>
@@ -225,8 +174,8 @@ export function YearGames() {
   return (
     <Scene
       key="tickets"
-      title={`${meetings}번 만나 ${days}일을 놀았다`}
-      note={`하루 최다는 ${dayLabel(busiestDay.date)}, ${busiestDay.games}판`}
+      title={`${meetings}번 모여서 ${days}일 동안`}
+      note={busiest}
       done
       actions={<Button onClick={complete}>칩 놓기</Button>}
     >

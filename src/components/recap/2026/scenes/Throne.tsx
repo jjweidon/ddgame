@@ -3,15 +3,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { josa } from '@/utils/korean';
 import { RECAP_PLAYERS } from '@/utils/recap2026/base';
-import { Player } from '@/utils/recap2026/types';
+import { Player, Story } from '@/utils/recap2026/types';
 import { useRecap } from '../context';
 import { championOf, nameOf, oneDecimal, teamName, timeLabel } from '../format';
-import { Button, Chip, GoldBurst, PlayerPicker, Scene, cx } from '../kit';
+import { Button, Chip, GoldBurst, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
 import { CHIPS } from '../theme';
 import styles from '../recap.module.css';
 
 const SKIP_REPLAY_MS = 2500;
+
+type Move = 'up' | 'down';
+
+/** no번째 판에서 순위가 바뀐 사람들 */
+function movesAt(timeline: Story['timeline'], no: number): Partial<Record<Player, Move>> {
+  const before = timeline[no - 2]?.ranks;
+  const after = timeline[no - 1]?.ranks;
+  if (!before || !after) return {};
+  const moves: Partial<Record<Player, Move>> = {};
+  RECAP_PLAYERS.forEach((player) => {
+    if (after[player] !== before[player]) moves[player] = after[player] < before[player] ? 'up' : 'down';
+  });
+  return moves;
+}
 
 function Race({ onDone }: { onDone: () => void }) {
   const { story, reduced, announce } = useRecap();
@@ -33,6 +47,12 @@ function Race({ onDone }: { onDone: () => void }) {
   const leader = RECAP_PLAYERS.find((player) => ranks(player) === 1)!;
   const inFinale = reached >= lock.stopNo;
   const newLeader = current > lock.stopNo ? changes.get(current) : undefined;
+  // 한 판씩 넘기는 구간에서만 순위 변동을 표시한다
+  const moves = useMemo(
+    () => (current > lock.stopNo ? movesAt(timeline, current) : {}),
+    [current, lock.stopNo, timeline]
+  );
+  const riser = RECAP_PLAYERS.filter((player) => moves[player] === 'up').sort((a, b) => ranks(a) - ranks(b))[0];
 
   const goTo = useCallback(
     (target: number) => {
@@ -61,13 +81,33 @@ function Race({ onDone }: { onDone: () => void }) {
             { duration: 620, easing: 'cubic-bezier(.2,.9,.3,1.3)' }
           );
         }
+      } else if (next > lock.stopNo && Object.keys(movesAt(timeline, next)).length > 0) {
+        const moved = movesAt(timeline, next);
+        getSound().shift();
+        vibrate(20);
+        const up = RECAP_PLAYERS.filter((player) => moved[player] === 'up');
+        announce(
+          `${next}번째 판, ${up.map((player) => `${nameOf(player)} ${timeline[next - 1].ranks![player]}위`).join(', ')}로 올라섰습니다.`
+        );
+        if (!reduced) {
+          RECAP_PLAYERS.forEach((player) => {
+            const dir = moved[player];
+            if (!dir) return;
+            chips.current[player]?.animate(
+              dir === 'up'
+                ? [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', offset: 0.4 }, { transform: 'scale(1)' }]
+                : [0, -4, 4, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+              { duration: dir === 'up' ? 480 : 360, easing: 'cubic-bezier(.2,.9,.3,1.3)' }
+            );
+          });
+        }
       } else if (crossed || next > lock.stopNo) {
         getSound().chip();
       } else if (next % 4 === 0) {
         getSound().tick();
       }
     },
-    [announce, changes, current, first, lock, reduced, total]
+    [announce, changes, current, first, lock, reduced, total, timeline]
   );
 
   // 잠금 지점에 닿으면 배경음을 멈추고, 잠글 일이 없으면 남은 판을 느리게 이어서 재생한다
@@ -89,13 +129,14 @@ function Race({ onDone }: { onDone: () => void }) {
     }
     const beforeStop = current < lock.stopNo;
     const step = beforeStop ? Math.max(1, Math.ceil((lock.stopNo - first) / (SKIP_REPLAY_MS / 32))) : 1;
-    const delay = beforeStop ? 32 : changes.has(current) ? 1300 : lock.locked ? 330 : 700;
+    const shifted = Object.keys(movesAt(timeline, current)).length > 0;
+    const delay = beforeStop ? 32 : changes.has(current) ? 1300 : shifted ? 650 : lock.locked ? 330 : 700;
     const timer = window.setTimeout(
       () => goTo(beforeStop ? Math.min(lock.stopNo, current + step) : current + 1),
       delay
     );
     return () => window.clearTimeout(timer);
-  }, [playing, current, total, reduced, goTo, lock, first, changes]);
+  }, [playing, current, total, reduced, goTo, lock, first, changes, timeline]);
 
   useEffect(() => {
     if (reached < total) return;
@@ -125,13 +166,23 @@ function Race({ onDone }: { onDone: () => void }) {
   return (
     <Scene
       className={cx(locked && styles.lockedScene)}
-      title={newLeader ? `역전! ${nameOf(newLeader)} 1위` : locked ? '여기서부터는 한 판씩' : '시간을 문질러 보세요'}
+      title={
+        newLeader
+          ? `역전! ${nameOf(newLeader)} 1위`
+          : riser
+            ? `${nameOf(riser)} ${ranks(riser)}위로`
+            : locked
+              ? remaining > 0
+                ? `마지막 ${remaining}판`
+                : '마지막 판'
+              : '1위는 누가 했을까'
+      }
       note={
         locked
           ? current > lock.stopNo
             ? `${teamName(entry.winners)} 승, ${teamName(entry.losers)} 패`
-            : `${nameOf(leader)}${josa(nameOf(leader), '이/가')} 지키는 왕좌, 남은 건 ${remaining}판`
-          : '좌우로 끌면 순위가 움직여요'
+            : `지금 1위는 ${nameOf(leader)}. 여기서부턴 한 판씩 넘겨 보세요`
+          : '아래 막대를 좌우로 끌어 보세요'
       }
       actions={
         <div className={locked ? styles.actionRow : styles.actionColumn}>
@@ -167,7 +218,14 @@ function Race({ onDone }: { onDone: () => void }) {
             >
               <Chip player={player} size="100%" />
             </span>
-            <span className={styles.runnerName}>{nameOf(player)}</span>
+            <span className={styles.runnerName}>
+              {nameOf(player)}
+              {moves[player] && (
+                <span key={current} className={cx(styles.runnerMove, moves[player] === 'down' && styles.runnerMoveDown)} aria-hidden="true">
+                  {moves[player] === 'up' ? '▲' : '▼'}
+                </span>
+              )}
+            </span>
             <span className={styles.runnerRate}>{oneDecimal(entry.rates[player])}%</span>
           </div>
         ))}
@@ -240,18 +298,12 @@ function Race({ onDone }: { onDone: () => void }) {
 }
 
 function Result() {
-  const { story, guesses, complete, announce } = useRecap();
+  const { story, complete, announce } = useRecap();
   const champion = championOf(story);
   const standings = [...RECAP_PLAYERS].sort((a, b) => story.perPlayer[a].rank - story.perPlayer[b].rank);
   const name = nameOf(champion);
   const gap = story.perPlayer[champion].winrate - story.perPlayer[standings[1]].winrate;
   const late = story.lock.locked ? story.lock.changes.filter((change) => change.no > story.lock.stopNo) : [];
-  const verdict =
-    guesses.champion === undefined
-      ? null
-      : guesses.champion === champion
-        ? '예측 적중!'
-        : `내 예측은 ${nameOf(guesses.champion)}`;
 
   useEffect(() => {
     announce(`2026년 1위는 ${name}, 승률 ${oneDecimal(story.perPlayer[champion].winrate)}퍼센트입니다.`);
@@ -259,8 +311,8 @@ function Result() {
 
   return (
     <Scene
-      title={`2026년의 왕좌, ${name}`}
-      note={[`2위와 ${oneDecimal(gap)}%p 차이`, verdict].filter(Boolean).join('. ')}
+      title={`올해 1위는 ${name}`}
+      note={`2위와 ${oneDecimal(gap)}%p 차이`}
       done
       actions={<Button onClick={complete}>칩 놓기</Button>}
     >
@@ -277,7 +329,7 @@ function Result() {
       </ol>
       {late.length > 0 && (
         <p className={styles.lateChanges}>
-          막판 1위 교체: {late.map((change) => `${change.no}번째 판 ${nameOf(change.player)}`).join(', ')}
+          막판에 1위가 바뀐 판: {late.map((change) => `${change.no}번째 판 ${nameOf(change.player)}`).join(', ')}
         </p>
       )}
     </Scene>
@@ -285,33 +337,11 @@ function Result() {
 }
 
 export function Throne() {
-  const { guess } = useRecap();
-  const [phase, setPhase] = useState<'guess' | 'race' | 'result'>('guess');
+  const [phase, setPhase] = useState<'race' | 'result'>('race');
   const finish = useCallback(() => setPhase('result'), []);
 
   // 잠금 지점에서 멈춘 배경음은 이 장을 떠날 때 되살린다
   useEffect(() => () => getSound().startAmbient(), []);
 
-  if (phase === 'race') return <Race onDone={finish} />;
-  if (phase === 'result') return <Result />;
-  return (
-    <Scene
-      title="마지막에 웃은 사람은?"
-      note="올해 최종 승률 1위를 골라 보세요"
-      actions={
-        <Button quiet onClick={() => setPhase('race')}>
-          예측 없이 보기
-        </Button>
-      }
-    >
-      <PlayerPicker
-        onPick={(player) => {
-          getSound().chip();
-          vibrate(10);
-          guess({ champion: player });
-          setPhase('race');
-        }}
-      />
-    </Scene>
-  );
+  return phase === 'race' ? <Race onDone={finish} /> : <Result />;
 }

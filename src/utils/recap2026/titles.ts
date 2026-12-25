@@ -1,3 +1,4 @@
+import { josa } from '../korean';
 import { getPlayerDisplayName } from '../playerNames';
 import { MIN_SAMPLE, RECAP_PLAYERS, hasPlayer, isTeammate, koreaHour, maxBy, rateOf } from './base';
 import { halves } from './streaks';
@@ -30,8 +31,8 @@ const comeback: Rule = (player, context) => {
   if (rank !== 1 || leadDays === mostLeadDays(context)) return null;
   const reason =
     leadDays === 1
-      ? '1위로 마친 날은 딱 하루, 그날이 마지막 날이었다'
-      : `1위로 마친 날은 ${leadDays}일뿐, 그래도 마지막 날은 내 것`;
+      ? '1위로 끝난 날은 딱 하루, 마지막 날'
+      : `1위로 끝난 날은 ${leadDays}일, 마지막 날 포함`;
   return { score: 1, title: { id: 'comeback', name: '왕좌의 역전', reason } };
 };
 
@@ -40,7 +41,7 @@ const reign: Rule = (player, context) => {
   if (leadDays === 0 || leadDays !== mostLeadDays(context)) return null;
   return {
     score: leadDays,
-    title: { id: 'reign', name: '장기 집권', reason: `${context.days}일 중 ${leadDays}일을 1위로 마쳤다` }
+    title: { id: 'reign', name: '장기 집권', reason: `${context.days}일 중 ${leadDays}일은 1위로 끝남` }
   };
 };
 
@@ -50,7 +51,7 @@ const spurt: Rule = (player, { games }) => {
   if (score === null) return null;
   return {
     score,
-    title: { id: 'spurt', name: '후반 스퍼트', reason: `전반 ${percent(early)}에서 후반 ${percent(late)}로` }
+    title: { id: 'spurt', name: '후반 스퍼트', reason: `전반 ${percent(early)} → 후반 ${percent(late)}` }
   };
 };
 
@@ -62,7 +63,7 @@ const daylight: Rule = (player, { games }) => {
   if (score === null) return null;
   return {
     score,
-    title: { id: 'daylight', name: '낮의 지배자', reason: `낮에는 ${percent(day)}, 새벽에는 ${percent(dawn)}` }
+    title: { id: 'daylight', name: '낮의 지배자', reason: `낮엔 ${percent(day)}, 새벽엔 ${percent(dawn)}` }
   };
 };
 
@@ -76,18 +77,19 @@ const duo: Rule = (player, { games }) => {
   });
   const best = maxBy(pairs, (pair) => pair.score);
   if (!best) return null;
-  const reason = `${getPlayerDisplayName(best.other)} 옆에서 ${percent(best.together)}, 떨어지면 ${percent(best.apart)}`;
+  const partner = getPlayerDisplayName(best.other);
+  const reason = `${partner}${josa(partner, '이랑/랑')} 하면 ${percent(best.together)}, 아니면 ${percent(best.apart)}`;
   return { score: best.score, title: { id: 'duo', name: '찰떡궁합', reason } };
 };
 
 const regular: Rule = (player, { games, summary }) => ({
   score: summary[player].played,
-  title: { id: 'regular', name: '최다 출전', reason: `${games.length}판 중 ${summary[player].played}판에 앉았다` }
+  title: { id: 'regular', name: '최다 출전', reason: `${games.length}판 중 ${summary[player].played}판 참가` }
 });
 
 const streak: Rule = (player, { summary }) => ({
   score: summary[player].winStreak,
-  title: { id: 'streak', name: '연승 엔진', reason: `최장 ${summary[player].winStreak}연승을 달렸다` }
+  title: { id: 'streak', name: '연승 엔진', reason: `최장 ${summary[player].winStreak}연승` }
 });
 
 const RULES: Rule[] = [comeback, reign, spurt, daylight, duo, regular, streak];
@@ -107,7 +109,7 @@ export function buildTitles(context: Context): Record<Player, Title> {
     titles[player] ??= {
       id: 'keeper',
       name: '테이블 지킴이',
-      reason: `올해 ${context.summary[player].played}판을 함께했다`
+      reason: `올해 ${context.summary[player].played}판 참가`
     };
   }
   return titles;

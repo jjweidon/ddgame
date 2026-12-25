@@ -13,10 +13,11 @@ import {
   rateOf,
   sortPenalties
 } from './base';
-import { buildStreaks, longestRun } from './streaks';
+import { buildStreaks, describeRun, longestRun } from './streaks';
 import { buildThrone, buildTimeline, dailyLeaders } from './throne';
 import { buildTitles } from './titles';
 import {
+  DayChange,
   Meeting,
   NumberedGame,
   Player,
@@ -26,7 +27,8 @@ import {
   SourceGame,
   SourcePenalty,
   Story,
-  TeamResult
+  TeamResult,
+  TimelineEntry
 } from './types';
 
 interface YearSource {
@@ -116,7 +118,7 @@ function buildPlayerSummaries(
   games: NumberedGame[],
   source: ReturnType<typeof sortPenalties>,
   finalOrder: Player[]
-): Record<Player, Omit<PlayerSummary, 'prev' | 'leadDays'>> {
+): Record<Player, Omit<PlayerSummary, 'prev' | 'leadDays' | 'bestDay' | 'worstDay'>> {
   return perPlayer((player) => {
     const mine = games.filter((game) => hasPlayer(game, player));
     const { wins, total: played } = rateOf(mine, player);
@@ -133,9 +135,29 @@ function buildPlayerSummaries(
       played,
       partner: maxBy(against(isTeammate), (rate) => rate.winrate),
       nemesis: maxBy(against(isOpponent), (rate) => -rate.winrate),
-      winStreak: longestRun(games, player, true).length
+      winStreak: longestRun(games, player, true).length,
+      winRun: describeRun(longestRun(games, player, true)),
+      loseRun: describeRun(longestRun(games, player, false))
     };
   });
+}
+
+/** 그 사람이 출전한 날마다 누적 승률(패널티 포함)이 하루 동안 얼마나 움직였는지 */
+function dayChanges(games: NumberedGame[], timeline: TimelineEntry[], player: Player): DayChange[] {
+  const mine = games.filter((game) => hasPlayer(game, player));
+  const changes: DayChange[] = [];
+  let before: number | null = null;
+  let playedBefore = 0;
+  for (const [date, dayGames] of groupBy(mine, (game) => koreaDate(game.at))) {
+    const after = timeline[dayGames[dayGames.length - 1].no - 1].rates[player];
+    // 표본이 적은 연초에는 하루에도 승률이 크게 출렁여서 20판 이상 쌓인 뒤부터 본다
+    if (before !== null && playedBefore >= MIN_SAMPLE) {
+      changes.push({ date, change: Math.round((after - before) * 10) / 10, ...rateOf(dayGames, player) });
+    }
+    before = after;
+    playedBefore += dayGames.length;
+  }
+  return changes;
 }
 
 /** 한 해의 경기와 패널티, 비교할 지난해 기록으로 Recap 장면 데이터를 만든다 */
@@ -160,7 +182,15 @@ export function buildStory(year: number, current: YearSource, previous: YearSour
     return {
       ...summaries[player],
       prev: total > 0 ? { wins, total, winrate, rank } : null,
-      leadDays: leaders.filter((leader) => leader === player).length
+      leadDays: leaders.filter((leader) => leader === player).length,
+      bestDay: maxBy(
+        dayChanges(games, timeline, player).filter((day) => day.change > 0),
+        (day) => day.change
+      ),
+      worstDay: maxBy(
+        dayChanges(games, timeline, player).filter((day) => day.change < 0),
+        (day) => -day.change
+      )
     };
   });
 

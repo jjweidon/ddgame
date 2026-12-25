@@ -1,10 +1,8 @@
 'use client';
 
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
-import { RECAP_PLAYERS } from '@/utils/recap2026/base';
 import { Player } from '@/utils/recap2026/types';
 import { useRecap } from './context';
-import { nameOf } from './format';
 import { animate, prepareCanvas } from './hooks';
 import { CHIPS, GOLD } from './theme';
 import styles from './recap.module.css';
@@ -83,7 +81,7 @@ export function Scene({ title, note, children, actions, done, className }: Scene
         {actions}
         {!done && (
           <button type="button" className={styles.textButton} onClick={complete}>
-            이 장 건너뛰기
+            건너뛰기
           </button>
         )}
       </footer>
@@ -106,26 +104,6 @@ export function Button({
     <button type="button" className={quiet ? styles.quietButton : styles.button} onClick={onClick} disabled={disabled}>
       {children}
     </button>
-  );
-}
-
-/** 다섯 명 중 한 명 고르기 */
-export function PlayerPicker({ value, onPick }: { value?: Player; onPick: (player: Player) => void }) {
-  return (
-    <div className={styles.playerPicker}>
-      {RECAP_PLAYERS.map((player) => (
-        <button
-          key={player}
-          type="button"
-          className={styles.playerOption}
-          aria-pressed={value === player}
-          onClick={() => onPick(player)}
-        >
-          <Chip player={player} size="56px" />
-          <span>{nameOf(player)}</span>
-        </button>
-      ))}
-    </div>
   );
 }
 

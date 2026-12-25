@@ -1,11 +1,11 @@
 // 공유 카드는 첫 생성에 몇 초 걸려서 5장에 들어설 때 미리 요청하고, 피날레에서 같은 요청을 이어 받는다
 const requests = new Map<string, Promise<Blob>>();
 
-const cardUrl = (year: number, viewer: string, hits: number, asked: number) =>
-  `/api/sequence/recap/${year}/card?${new URLSearchParams({ player: viewer, hits: String(hits), asked: String(asked) })}`;
+const cardUrl = (year: number, viewer: string) =>
+  `/api/sequence/recap/${year}/card?${new URLSearchParams({ player: viewer })}`;
 
-export function loadCard(year: number, viewer: string, hits: number, asked: number): Promise<Blob> {
-  const url = cardUrl(year, viewer, hits, asked);
+export function loadCard(year: number, viewer: string): Promise<Blob> {
+  const url = cardUrl(year, viewer);
   const cached = requests.get(url);
   if (cached) return cached;
   const request = fetch(url).then((response) => {

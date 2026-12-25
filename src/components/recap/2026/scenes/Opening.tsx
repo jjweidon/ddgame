@@ -36,15 +36,14 @@ export function Opening({ remembered, finished, reduced, onEnter, onResume, onFo
   };
 
   if (remembered) {
-    const label = remembered === 'guest' ? '구경' : nameOf(remembered);
     return (
       <section className={cx(styles.scene, styles.opening)}>
         <header className={styles.sceneHead}>
-          <h1 className={styles.openingTitle}>다시 왔네요</h1>
+          <h1 className={styles.openingTitle}>또 왔네요</h1>
         </header>
         <div className={styles.sceneBody}>
-          {remembered !== 'guest' && <Chip player={remembered} size="44cqw" />}
-          <p className={styles.lead}>{remembered === 'guest' ? '구경 모드로 보고 있었어요' : `${label}의 2026`}</p>
+          <Chip player={remembered} size="44cqw" />
+          <p className={styles.lead}>{nameOf(remembered)}의 2026</p>
         </div>
         <footer className={styles.actions}>
           <Button
@@ -67,7 +66,7 @@ export function Opening({ remembered, finished, reduced, onEnter, onResume, onFo
     <section className={cx(styles.scene, styles.opening)}>
       <header className={styles.sceneHead}>
         <h1 className={styles.openingTitle}>누구세요?</h1>
-        <p className={styles.note}>내 카드를 뒤집어 자리에 앉으세요</p>
+        <p className={styles.note}>플레이어를 선택해서 Recap을 확인하세요</p>
       </header>
       <div className={styles.sceneBody}>
         <div className={styles.hand}>
@@ -100,22 +99,9 @@ export function Opening({ remembered, finished, reduced, onEnter, onResume, onFo
               <span key={player} />
             ))}
           </div>
-          <p>한 장을 볼 때마다 칩이 하나씩. 다섯 개를 이으면 시퀀스!</p>
+          <p>한 장 볼 때마다 칩이 하나씩 놓여요. 다섯 개 모으면 시퀀스!</p>
         </div>
       </div>
-      <footer className={styles.actions}>
-        <button
-          type="button"
-          className={styles.textButton}
-          disabled={flipped !== null}
-          onClick={() => {
-            wake();
-            onEnter('guest');
-          }}
-        >
-          구경만 할게요
-        </button>
-      </footer>
     </section>
   );
 }

@@ -2,21 +2,20 @@
 
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { RECAP_PLAYERS } from '@/utils/recap2026/base';
-import { Player } from '@/utils/recap2026/types';
 import { loadCard } from '../card';
 import { useRecap } from '../context';
-import { nameOf, oneDecimal, scoreGuesses, whole } from '../format';
+import { josa } from '@/utils/korean';
+import { DayChange, Player, Streak } from '@/utils/recap2026/types';
+import { dayLabel, nameOf, oneDecimal, rangeLabel, whole } from '../format';
 import { useTilt } from '../hooks';
 import { Button, Chip, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
 import { CHIPS } from '../theme';
 import styles from '../recap.module.css';
 
-type OrientationPermission = { requestPermission?: () => Promise<'granted' | 'denied'> };
-
-const needsTiltPermission = () =>
-  typeof DeviceOrientationEvent !== 'undefined' &&
-  typeof (DeviceOrientationEvent as unknown as OrientationPermission).requestPermission === 'function';
+const streakText = (run: Streak, unit: string) => `${run.length}${unit} · ${rangeLabel(run.from, run.to)}`;
+const dayText = (day: DayChange) =>
+  `${dayLabel(day.date)} · ${day.change > 0 ? '+' : '−'}${oneDecimal(Math.abs(day.change))}%p`;
 
 function TitleCard({ player, flipped, onFlip }: { player: Player; flipped: boolean; onFlip: () => void }) {
   const { story, reduced } = useRecap();
@@ -31,12 +30,15 @@ function TitleCard({ player, flipped, onFlip }: { player: Player; flipped: boole
       `${oneDecimal(me.winrate)}%${change === null ? '' : ` (작년보다 ${change >= 0 ? '+' : '−'}${oneDecimal(Math.abs(change))}%p)`}`
     ],
     ...(me.partner
-      ? [['최고의 파트너', `${nameOf(me.partner.player)}, 함께 ${whole(me.partner.winrate)}%`] as [string, string]]
+      ? [['최고의 파트너', `${nameOf(me.partner.player)}${josa(nameOf(me.partner.player), '이랑/랑')} ${whole(me.partner.winrate)}%`] as [string, string]]
       : []),
     ...(me.nemesis
-      ? [['가장 어려운 상대', `${nameOf(me.nemesis.player)}, 만나면 ${whole(me.nemesis.winrate)}%`] as [string, string]]
+      ? [['버거운 상대', `${nameOf(me.nemesis.player)} 상대로 ${whole(me.nemesis.winrate)}%`] as [string, string]]
       : []),
-    ['최장 연승', `${me.winStreak}연승`]
+    ['최장 연승', streakText(me.winRun, '연승')],
+    ...(me.loseRun.length > 0 ? [['최장 연패', streakText(me.loseRun, '연패')] as [string, string]] : []),
+    ...(me.bestDay ? [['승률 제일 오른 날', dayText(me.bestDay)] as [string, string]] : []),
+    ...(me.worstDay ? [['승률 제일 떨어진 날', dayText(me.worstDay)] as [string, string]] : [])
   ];
 
   return (
@@ -82,21 +84,13 @@ function TitleCard({ player, flipped, onFlip }: { player: Player; flipped: boole
 }
 
 export function Me() {
-  const { story, viewer, guesses, complete, announce } = useRecap();
-
-  // 예측은 4장까지 끝났으므로 피날레의 공유 카드를 지금 미리 만들어 둔다
-  useEffect(() => {
-    const { asked, hits } = scoreGuesses(story, guesses);
-    loadCard(story.year, viewer, hits, asked).catch(() => {});
-  }, [story, viewer, guesses]);
-  const cards: Player[] = viewer === 'guest' ? RECAP_PLAYERS : [viewer];
-  const [index, setIndex] = useState(0);
+  const { story, viewer: player, complete, announce } = useRecap();
   const [flipped, setFlipped] = useState(false);
-  const [askTilt, setAskTilt] = useState(false);
-  const player = cards[index];
-  const isLast = index === cards.length - 1;
 
-  useEffect(() => setAskTilt(needsTiltPermission()), []);
+  // 피날레의 공유 카드를 지금 미리 만들어 둔다
+  useEffect(() => {
+    loadCard(story.year, player).catch(() => {});
+  }, [story.year, player]);
 
   const flip = () => {
     getSound().card();
@@ -112,41 +106,12 @@ export function Me() {
 
   return (
     <Scene
-      title={viewer === 'guest' ? '다섯 명의 칭호' : flipped ? '올해의 나' : `${nameOf(player)}의 한 해를 한 장에`}
-      note={flipped ? '카드를 기울여 보세요' : '카드를 눌러 뒤집으세요'}
-      done={flipped && isLast}
-      actions={
-        !flipped ? (
-          <Button onClick={flip}>뒤집기</Button>
-        ) : (
-          <>
-            <Button
-              onClick={() => {
-                if (isLast) return complete();
-                setFlipped(false);
-                setIndex(index + 1);
-              }}
-            >
-              {isLast ? '마지막 칩 놓기' : `${nameOf(cards[index + 1])} 카드 보기`}
-            </Button>
-            {askTilt && (
-              <Button
-                quiet
-                onClick={() => {
-                  setAskTilt(false);
-                  void (DeviceOrientationEvent as unknown as Required<OrientationPermission>)
-                    .requestPermission()
-                    .catch(() => {});
-                }}
-              >
-                휴대폰을 기울여서 보기
-              </Button>
-            )}
-          </>
-        )
-      }
+      title={flipped ? `${nameOf(player)}의 2026` : `${nameOf(player)}의 칭호는?`}
+      note={flipped ? '카드를 손가락으로 문질러 보세요' : '카드를 눌러서 뒤집어 보세요'}
+      done={flipped}
+      actions={flipped ? <Button onClick={complete}>마지막 칩 놓기</Button> : <Button onClick={flip}>뒤집기</Button>}
     >
-      <TitleCard key={player} player={player} flipped={flipped} onFlip={flip} />
+      <TitleCard player={player} flipped={flipped} onFlip={flip} />
     </Scene>
   );
 }

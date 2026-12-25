@@ -137,6 +137,11 @@ class RecapSound {
     this.burst(0.09, 'highpass', 5200, 2600, 0.2);
   }
 
+  /** 1위가 아닌 순위가 바뀔 때. 역전보다 짧고 가볍게 */
+  shift() {
+    [523.25, 659.25].forEach((frequency, i) => this.tone(frequency, i * 0.07, 0.22, 0.16, 'triangle'));
+  }
+
   overtake() {
     [392, 523.25, 783.99].forEach((frequency, i) => this.tone(frequency, i * 0.1, 0.35, 0.24, 'triangle'));
   }

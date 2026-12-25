@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@/utils/recap2026/types';
 import { useRecap } from '../context';
-import { nameOf, teamName, timeLabel, whole } from '../format';
+import { teamName, timeLabel, whole } from '../format';
 import { animate, easeOut, prepareCanvas } from '../hooks';
 import { Button, Chip, Odometer, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
@@ -42,7 +42,7 @@ function ScratchFoil({ onClear }: { onClear: () => void }) {
     context.fillStyle = '#1A1A1A';
     context.font = `700 20px ${getComputedStyle(ref.current!).fontFamily}`;
     context.textAlign = 'center';
-    context.fillText('여기를 긁어 보세요', width / 2, height / 2);
+    context.fillText('손가락으로 긁어 보세요', width / 2, height / 2);
   }, []);
 
   const clearedRatio = () => {
@@ -98,11 +98,10 @@ function ScratchFoil({ onClear }: { onClear: () => void }) {
   );
 }
 
-function BestTeam({ scratch, onNext }: { scratch: boolean; onNext: () => void }) {
-  const { story, guesses, announce, reduced } = useRecap();
-  const [stage, setStage] = useState<'foil' | 'front' | 'back'>(scratch ? 'foil' : 'front');
+function BestTeam({ onNext }: { onNext: () => void }) {
+  const { story, announce, reduced } = useRecap();
+  const [stage, setStage] = useState<'foil' | 'front' | 'back'>('foil');
   const best = story.teams[0];
-  const picked = story.teams.findIndex((team) => team.key === guesses.team);
   const name = teamName(best.players);
 
   useEffect(() => {
@@ -118,20 +117,13 @@ function BestTeam({ scratch, onNext }: { scratch: boolean; onNext: () => void })
     if (stage === 'back') announce(`올해 최강 팀은 ${name}, 승률 ${whole(best.winrate)}퍼센트입니다.`);
   }, [stage, name, best.winrate, announce]);
 
-  const verdict =
-    picked === -1
-      ? `${best.total}판에서 ${best.wins}승`
-      : picked === 0
-        ? '내 감이 맞았어요!'
-        : `내가 고른 ${teamName(story.teams[picked].players)}은 ${whole(story.teams[picked].winrate)}%, ${picked + 1}위`;
-
   return (
     <Scene
-      title={stage === 'foil' ? '정답을 긁어 보세요' : '올해의 최강 팀'}
-      note={stage === 'back' ? verdict : '\u00A0'}
+      title={stage === 'back' ? `올해 최강 팀은 ${name}` : '올해 최강 팀은?'}
+      note={stage === 'back' ? `한 팀으로 ${best.total}판` : `${story.teams.length}개 조합 중 승률 1등`}
       actions={
         stage === 'back' ? (
-          <Button onClick={onNext}>가장 많이 붙은 상대는?</Button>
+          <Button onClick={onNext}>라이벌 보기</Button>
         ) : (
           <Button quiet disabled={stage === 'front'} onClick={() => setStage('front')}>
             한 번에 보기
@@ -199,14 +191,14 @@ function Rivals() {
   const leftWins = (seen - diffs[seen]) / 2;
   return (
     <Scene
-      title={`${rivalry.total}번 붙은 숙명의 대결`}
-      note="올해 가장 많이 나온 대진"
+      title="올해의 라이벌"
+      note={`제일 자주 붙은 대진, 올해만 ${rivalry.total}번`}
       done
       actions={
         <>
           <Button onClick={complete}>칩 놓기</Button>
           <Button quiet onClick={() => sheet.current?.showModal()}>
-            {rivalry.total}판 기록 보기
+            전체 기록 보기
           </Button>
         </>
       }
@@ -257,49 +249,9 @@ function Rivals() {
 }
 
 export function Teams() {
-  const { story, guesses, guess, complete } = useRecap();
-  const [phase, setPhase] = useState<'pick' | 'best' | 'rivals'>('pick');
-  // 정답 순서가 드러나지 않게 이름순으로 늘어놓는다
-  const options = useMemo(
-    () => [...story.teams].sort((a, b) => teamName(a.players).localeCompare(teamName(b.players), 'ko')),
-    [story.teams]
-  );
+  const { story, complete } = useRecap();
+  const [phase, setPhase] = useState<'best' | 'rivals'>('best');
 
-  if (phase === 'best') {
-    return (
-      <BestTeam
-        scratch={guesses.team !== undefined}
-        onNext={() => (story.rivalry ? setPhase('rivals') : complete())}
-      />
-    );
-  }
   if (phase === 'rivals') return <Rivals />;
-  return (
-    <Scene
-      title="올해 최강 팀은?"
-      note={`${options.length}개 조합 중 승률이 가장 높은 팀을 골라 보세요`}
-      actions={
-        <Button quiet onClick={() => setPhase('best')}>
-          한 번에 보기
-        </Button>
-      }
-    >
-      <div className={styles.teamGrid}>
-        {options.map((team) => (
-          <button
-            key={team.key}
-            type="button"
-            onClick={() => {
-              getSound().chip();
-              guess({ team: team.key });
-              setPhase('best');
-            }}
-          >
-            <Pair players={team.players} size="30px" />
-            <span>{team.players.map(nameOf).join('·')}</span>
-          </button>
-        ))}
-      </div>
-    </Scene>
-  );
+  return <BestTeam onNext={() => (story.rivalry ? setPhase('rivals') : complete())} />;
 }

@@ -42,7 +42,7 @@ function pickComfort(run: Run): Comfort {
   return { kind: 'played', games: run.games.length };
 }
 
-const describe = (run: Run): Streak => {
+export const describeRun = (run: Run): Streak => {
   const first = run.games[run.start];
   const last = run.games[run.start + run.length - 1];
   return {
@@ -59,8 +59,8 @@ export function buildStreaks(games: NumberedGame[]): Story['streaks'] {
   const win = longest(true);
   const lose = longest(false);
   return {
-    win: describe(win),
-    lose: describe(lose),
+    win: describeRun(win),
+    lose: describeRun(lose),
     samePlayer: win.player === lose.player,
     comfort: pickComfort(lose)
   };

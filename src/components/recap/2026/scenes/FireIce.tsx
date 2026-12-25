@@ -11,8 +11,8 @@ import { getSound, vibrate } from '../sound';
 import styles from '../recap.module.css';
 
 const comfortText = (comfort: Comfort) => {
-  if (comfort.kind === 'played') return `그래도 이번\u00A0해 ${comfort.games}판 출전`;
-  return `${comfort.kind === 'after' ? '그 뒤로' : '시즌 후반엔'} ${whole(comfort.winrate)}%`;
+  if (comfort.kind === 'played') return `그래도 ${comfort.games}판 출전`;
+  return `${comfort.kind === 'after' ? '그 뒤로는' : '그래도 후반엔'} ${whole(comfort.winrate)}%`;
 };
 
 /** 연승이 쌓일수록 불티가 늘어난다 */
@@ -122,11 +122,11 @@ function Fire({ onNext }: { onNext: () => void }) {
   return (
     <Scene
       className={cx(styles.fire, done && styles.frozen)}
-      title={done ? `${nameOf(win.player)}, 아무도 못 말렸다` : '올해 가장 뜨거웠던 연승'}
-      note={done ? rangeLabel(win.from, win.to) : '꾹 누르고 있으면 타올라요'}
+      title={done ? `최장 연승은 ${nameOf(win.player)}` : '올해 최장 연승'}
+      note={done ? `${rangeLabel(win.from, win.to)}에 세운 기록` : '숫자를 꾹 누르고 있어 보세요'}
       actions={
         done ? (
-          <Button onClick={onNext}>반대로, 가장 추웠던 때는</Button>
+          <Button onClick={onNext}>최장 연패도 보기</Button>
         ) : (
           <Button quiet onClick={hold.finish}>
             한 번에 보기
@@ -140,7 +140,7 @@ function Fire({ onNext }: { onNext: () => void }) {
         type="button"
         className={cx(styles.holdPad, hold.holding && styles.holding)}
         disabled={done}
-        aria-label="길게 눌러 연승 세기"
+        aria-label="눌러서 연승 세기"
         {...hold.handlers}
       >
         <span className={styles.number}>
@@ -170,8 +170,8 @@ function Ice() {
   return (
     <Scene
       className={styles.iceScene}
-      title={done ? (samePlayer ? `${name}의 롤러코스터` : `${name}${josa(name, '은/는')} 얼음을 깼다`) : '올해 가장 추웠던 연패'}
-      note={done ? `${rangeLabel(lose.from, lose.to)}, ${lose.length}연패` : '꾹 눌러서 얼음을 깨 주세요'}
+      title={done ? `최장 연패는 ${name}` : '올해 최장 연패'}
+      note={done ? `${rangeLabel(lose.from, lose.to)}, ${lose.length}연패` : '얼음을 톡톡 치거나 꾹 눌러 보세요'}
       done={done}
       actions={
         done ? (
@@ -188,13 +188,13 @@ function Ice() {
         <div className={styles.comfort}>
           <Chip player={lose.player} size="96px" />
           <strong>{comfortText(comfort)}</strong>
-          {samePlayer && <span>최장 연승도 최장 연패도 한 사람이 다 했어요</span>}
+          {samePlayer && <span>최장 연승 기록도 {name}{josa(name, '이/가')} 갖고 있어요</span>}
         </div>
       ) : (
         <button
           type="button"
           className={cx(styles.holdPad, hold.holding && styles.holding)}
-          aria-label="길게 눌러 연패 세기"
+          aria-label="눌러서 연패 세기"
           {...hold.handlers}
         >
           <span className={styles.number}>

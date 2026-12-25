@@ -104,7 +104,18 @@ export interface PlayerSummary extends Rate {
   partner: ({ player: Player } & Rate) | null;
   nemesis: ({ player: Player } & Rate) | null;
   winStreak: number;
+  winRun: Streak;
+  loseRun: Streak;
+  /** 누적 승률이 하루 동안 가장 많이 오른 날과 떨어진 날 (그 전까지 20판 이상 했을 때만) */
+  bestDay: DayChange | null;
+  worstDay: DayChange | null;
   leadDays: number;
+}
+
+export interface DayChange extends Rate {
+  date: string;
+  /** 그날 하루 누적 승률 변화(%p) */
+  change: number;
 }
 
 export interface Story {

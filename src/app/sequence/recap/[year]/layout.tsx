@@ -13,7 +13,7 @@ export async function generateMetadata({
   const description = `다섯 명이 함께한 ${year}년 시퀀스 돌아보기`;
   const images =
     Number(year) === 2026
-      ? [{ url: "/og/sequence-recap-2026.png", width: 1200, height: 630, alt: title }]
+      ? [{ url: "/og/sequence-recap-2026.png?v=2", width: 1200, height: 630, alt: title }]
       : undefined;
   return {
     metadataBase: new URL(SITE),

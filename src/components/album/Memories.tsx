@@ -12,10 +12,9 @@ type MemoriesData = {
   random: { photo: Photo; album: Pick<Album, '_id' | 'title' | 'date'> } | null;
 };
 
-// 다시 보기: 지난해 이맘때 앨범, 없으면 아무 사진 한 장
-export default function Memories() {
+/** 다시 보기: 지난해 이맘때 앨범, 없으면 아무 사진 한 장 */
+export function useMemories(enabled: boolean) {
   const [data, setData] = useState<MemoriesData | null>(null);
-  const [drawing, setDrawing] = useState(false);
 
   const load = useCallback(async (exclude?: string) => {
     const result = await api<MemoriesData>(`/api/album/memories${exclude ? `?exclude=${exclude}` : ''}`);
@@ -24,43 +23,52 @@ export default function Memories() {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (enabled) load();
+    else setData(null);
+  }, [enabled, load]);
 
-  if (!data) return null;
-  const { onThisDay, random } = data;
+  return { data, draw: load };
+}
 
-  if (onThisDay.length > 0) {
-    return (
-      <section aria-label="그날의 추억" className="flex gap-3 overflow-x-auto snap-x snap-mandatory">
-        {onThisDay.map(({ yearsAgo, album }) => (
-          <Link
-            key={album._id}
-            href={`/album/${album._id}`}
-            className={`relative snap-start shrink-0 h-52 sm:h-64 overflow-hidden rounded-lg text-white flex items-end -outline-offset-2 ${
-              onThisDay.length > 1 ? 'w-[88%] sm:w-[70%]' : 'w-full'
-            }`}
-            style={{ backgroundColor: ALBUM_COLORS[album.color].value }}
-          >
-            {album.coverDisplayUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={album.coverDisplayUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
-            )}
-            <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-            <span className="relative min-w-0 p-4">
-              <span className="album-hand block text-3xl">{yearsAgo}년 전 이맘때</span>
-              <span className="block font-semibold truncate">{album.title}</span>
-              <span className="block text-sm tabular-nums">
-                {formatAlbumDate(album.date)} · {album.photoCount}장
-              </span>
+export function OnThisDay({ onThisDay }: Pick<MemoriesData, 'onThisDay'>) {
+  if (onThisDay.length === 0) return null;
+  return (
+    <section aria-label="그날의 추억" className="flex gap-3 overflow-x-auto snap-x snap-mandatory">
+      {onThisDay.map(({ yearsAgo, album }) => (
+        <Link
+          key={album._id}
+          href={`/album/${album._id}`}
+          className={`relative snap-start shrink-0 h-52 sm:h-64 overflow-hidden rounded-lg text-white flex items-end -outline-offset-2 ${
+            onThisDay.length > 1 ? 'w-[88%] sm:w-[70%]' : 'w-full'
+          }`}
+          style={{ backgroundColor: ALBUM_COLORS[album.color].value }}
+        >
+          {album.coverDisplayUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={album.coverDisplayUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          )}
+          <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+          <span className="relative min-w-0 p-4">
+            <span className="album-hand block text-3xl">{yearsAgo}년 전 이맘때</span>
+            <span className="block font-semibold truncate">{album.title}</span>
+            <span className="block text-sm tabular-nums">
+              {formatAlbumDate(album.date)} · {album.photoCount}장
             </span>
-          </Link>
-        ))}
-      </section>
-    );
-  }
+          </span>
+        </Link>
+      ))}
+    </section>
+  );
+}
 
-  if (!random) return null;
+export function RandomMemory({
+  random,
+  onDraw
+}: {
+  random: NonNullable<MemoriesData['random']>;
+  onDraw: (exclude: string) => Promise<void>;
+}) {
+  const [drawing, setDrawing] = useState(false);
   const { photo, album } = random;
   return (
     <section
@@ -88,7 +96,7 @@ export default function Memories() {
           disabled={drawing}
           onClick={async () => {
             setDrawing(true);
-            await load(photo._id);
+            await onDraw(photo._id);
             setDrawing(false);
           }}
           className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border border-border-strong text-sm text-foreground hover:bg-surface-hover disabled:opacity-50"

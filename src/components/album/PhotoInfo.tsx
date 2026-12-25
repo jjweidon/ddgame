@@ -3,9 +3,10 @@
 import { useCallback, useState } from 'react';
 import Icon from '@/components/Icon';
 import type { PlayerCode } from '@/components/LoginModal';
-import { PHOTO_REACTIONS, PHOTO_TITLE_MAX, ReactionKind } from '@/constants/album';
+import { PHOTO_TITLE_MAX } from '@/constants/album';
 import { api, formatDateTime, isComposingKey, Photo, PhotoComment, playerSubject } from '@/components/album/shared';
 import { CommentComposer, CommentList, usePhotoComments } from '@/components/album/PhotoComments';
+import Reactions from '@/components/album/Reactions';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 
 export type PhotoInfoProps = {
@@ -13,12 +14,12 @@ export type PhotoInfoProps = {
   me: PlayerCode | null;
   draft: string;
   onDraft: (photoId: string, text: string) => void;
-  onReact: (photo: Photo, kind: ReactionKind) => void;
+  onReact: (photo: Photo, kind: string) => void;
   onChange: (photoId: string, change: Partial<Photo>) => void;
   onGone: (photoId: string) => void;
 };
 
-// 사진 아래(데스크톱은 옆) 정보: 제목 → 도장 → 코멘트. 사진이 바뀌면 key로 새로 만든다
+// 사진 아래(데스크톱은 옆) 정보: 제목 → 반응 → 코멘트. 사진이 바뀌면 key로 새로 만든다
 export default function PhotoInfo({ photo, me, draft, onDraft, onReact, onChange, onGone }: PhotoInfoProps) {
   const handleCount = useCallback((id: string, commentCount: number) => onChange(id, { commentCount }), [onChange]);
   const { comments, setComments, error, retry } = usePhotoComments(photo._id, { onCount: handleCount, onGone });
@@ -38,7 +39,7 @@ export default function PhotoInfo({ photo, me, draft, onDraft, onReact, onChange
             {photo.takenAt ? `${formatDateTime(photo.takenAt)} 촬영` : `${formatDateTime(photo.createdAt)} 업로드`}
           </p>
         </div>
-        <Stamps photo={photo} me={me} onReact={onReact} />
+        <Reactions photo={photo} me={me} onReact={onReact} />
         <CommentList
           comments={comments}
           error={error}
@@ -150,55 +151,6 @@ function TitleEditor({ photo, onChange, onGone }: Pick<PhotoInfoProps, 'photo' |
         </button>
       </div>
       {error && <p className="text-xs text-danger mt-1">{error}</p>}
-    </div>
-  );
-}
-
-// 도장 5개를 항상 펼쳐 두고, 누른 사람은 숫자 대신 이름으로 보여 준다
-function Stamps({ photo, me, onReact }: Pick<PhotoInfoProps, 'photo' | 'me' | 'onReact'>) {
-  const [pressed, setPressed] = useState<ReactionKind | null>(null); // 방금 누른 도장만 찍히는 움직임을 준다
-
-  return (
-    <div className="grid grid-cols-5 gap-1">
-      {PHOTO_REACTIONS.map(({ kind, label, icon, ink }) => {
-        const names = photo.reactions.filter((r) => r.kind === kind).map((r) => getPlayerDisplayName(r.player));
-        const mine = photo.reactions.some((r) => r.kind === kind && r.player === me);
-        return (
-          <button
-            key={kind}
-            type="button"
-            aria-pressed={mine}
-            aria-label={names.length ? `${label} 도장, ${names.join('·')}` : `${label} 도장`}
-            onClick={() => {
-              setPressed(mine ? null : kind);
-              onReact(photo, kind);
-            }}
-            className="group flex flex-col items-center min-w-0 min-h-11 text-xs"
-          >
-            <span
-              data-on={mine}
-              data-pressed={mine && pressed === kind}
-              className={`album-stamp grid place-items-center w-11 h-11 rounded-full border-2 ${
-                mine ? 'border-transparent text-white' : 'border-border-strong text-muted group-hover:text-foreground'
-              }`}
-              style={mine ? { background: ink } : undefined}
-            >
-              <Icon name={icon} className="w-5 h-5" />
-            </span>
-            <span className={`mt-1 ${mine ? 'text-foreground font-semibold' : 'text-muted'}`}>{label}</span>
-            {names.length > 0 && (
-              <span className="text-foreground text-center leading-snug">
-                {names.map((name, i) => (
-                  <span key={name} className="inline-block">
-                    {i > 0 && '·'}
-                    {name}
-                  </span>
-                ))}
-              </span>
-            )}
-          </button>
-        );
-      })}
     </div>
   );
 }

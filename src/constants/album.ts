@@ -19,6 +19,8 @@ export const ALBUM_ACTIVITY_DAYS = 30;
 export const ALBUM_ACTIVITY_LIMIT = 30;
 export const ALBUM_MEMORY_MIN_PHOTOS = 10; // 이보다 적으면 다시 보기를 숨긴다
 export const ALBUM_MEMORY_WINDOW_DAYS = 3;
+export const ALBUM_FILM_PHOTOS = 14; // 필름 띠에 흘리는 사진 수
+export const ALBUM_FILM_MIN_PHOTOS = 6;
 
 // 앨범 표지 색 (흰 글자 기준 대비 5.9:1 이상)
 export const ALBUM_COLORS = {
@@ -33,13 +35,23 @@ export type AlbumColor = keyof typeof ALBUM_COLORS;
 export const ALBUM_COLOR_KEYS = Object.keys(ALBUM_COLORS) as AlbumColor[];
 export const DEFAULT_ALBUM_COLOR: AlbumColor = 'green';
 
-// 사진에 찍는 잉크 도장
-export const PHOTO_REACTIONS = [
-  { kind: 'love', label: '최고', icon: 'heart', ink: '#c8324a' },
-  { kind: 'funny', label: '웃겨', icon: 'laugh', ink: '#a8620a' },
-  { kind: 'legend', label: '레전드', icon: 'crown', ink: '#6b46a8' },
-  { kind: 'miss', label: '그립다', icon: 'moodSad', ink: '#2b62b5' },
-  { kind: 'fire', label: '미쳤다', icon: 'flame', ink: '#c2410c' }
-] as const;
-export type ReactionKind = (typeof PHOTO_REACTIONS)[number]['kind'];
-export const REACTION_KINDS: readonly ReactionKind[] = PHOTO_REACTIONS.map((r) => r.kind);
+// 사진 반응: 항상 보여 주는 기본 이모지 (표기는 parseEmoji가 돌려주는 표준형)
+export const BASE_REACTIONS = ['❤️', '👍', '👎', '🐷', '⭐'] as const;
+
+// v0.1에서 저장한 도장 값. DB는 그대로 두고 읽을 때 이모지로 바꾼다
+export const LEGACY_REACTIONS: Record<string, string> = {
+  love: '❤️',
+  funny: '😂',
+  legend: '👑',
+  miss: '🥲',
+  fire: '🔥'
+};
+
+// 이모지 선택창 목록 (여기 없는 이모지는 직접 입력)
+export const PICKER_EMOJIS = [
+  ...['😂', '🤣', '😆', '😊', '😍', '🥰', '😘', '😎', '🤩', '🥳', '😋', '😜', '🤪', '😏', '🙃', '😇'],
+  ...['🥲', '😢', '😭', '🥺', '😤', '😡', '🤬', '😱', '😳', '🫣', '🤔', '🫠', '😴', '🤢', '🤮', '😵'],
+  ...['🤡', '👻', '💀', '💩', '😈', '👽', '🙈', '👏', '🙌', '🙏', '🤝', '👌', '✌️', '🤟', '💪', '🫶'],
+  ...['👀', '👑', '🔥', '✨', '🎉', '🎂', '🎁', '🎄', '💯', '💥', '💔', '💖', '💙', '💚', '💛', '🖤'],
+  ...['🐶', '🐱', '🐻', '🐰', '🐵', '🐔', '🦖', '🌸', '🌈', '☀️', '🌊', '🍺', '🍻', '🍗', '🍜', '⚽']
+];

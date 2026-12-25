@@ -5,9 +5,13 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Icon, { IconName } from '@/components/Icon';
 import { useAuth } from '@/components/AuthProvider';
+import AlbumDeleteModal from '@/components/album/AlbumDeleteModal';
 import AlbumFormModal from '@/components/album/AlbumFormModal';
+import OverMenu from '@/components/album/OverMenu';
+import PhotoGlow from '@/components/album/PhotoGlow';
 import PhotoViewer from '@/components/album/PhotoViewer';
 import PrintCard from '@/components/album/PrintCard';
+import { usePauseWhenHidden } from '@/components/album/usePauseWhenHidden';
 import { useReactions } from '@/components/album/useReactions';
 import { useUploadQueue } from '@/components/album/useUploadQueue';
 import { useViewerPhoto } from '@/components/album/useViewerPhoto';
@@ -54,6 +58,9 @@ function AlbumDetail() {
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [commentCount, setCommentCount] = useState(0); // 앨범 전체 코멘트 수 (삭제 확인용)
+  const root = usePauseWhenHidden<HTMLElement>();
   const fileInput = useRef<HTMLInputElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
@@ -78,8 +85,11 @@ function AlbumDetail() {
   const queue = useUploadQueue(id, handleUploaded);
 
   const loadAlbum = useCallback(async () => {
-    const result = await api<{ album: Album }>(`/api/album/albums/${id}`);
-    if (result.ok && result.data) setAlbum(result.data.album);
+    const result = await api<{ album: Album; commentCount: number }>(`/api/album/albums/${id}`);
+    if (result.ok && result.data) {
+      setAlbum(result.data.album);
+      setCommentCount(result.data.commentCount);
+    }
     return result;
   }, [id]);
 
@@ -218,7 +228,7 @@ function AlbumDetail() {
   const handleDeletePhoto = async (photo: Photo) => {
     const attached = [
       photo.commentCount > 0 && `코멘트 ${photo.commentCount}개`,
-      photo.reactions.length > 0 && `도장 ${photo.reactions.length}개`
+      photo.reactions.length > 0 && `반응 ${photo.reactions.length}개`
     ].filter(Boolean);
     const warning = attached.length > 0 ? `\n${attached.join('와 ')}도 함께 지워져요.` : '';
     if (!window.confirm(`이 사진을 삭제할까요? 되돌릴 수 없습니다.${warning}`)) return;
@@ -253,8 +263,18 @@ function AlbumDetail() {
   };
 
   const handleDeleteAlbum = async () => {
-    if (!album || !window.confirm(`'${album.title}' 앨범을 삭제할까요?`)) return;
-    const result = await api(`/api/album/albums/${album._id}`, { method: 'DELETE' });
+    // 지워질 양을 정확히 알리려고 다시 센다
+    const latest = await loadAlbum();
+    if (!latest.ok || !latest.data) return setError(latest.error || '앨범을 불러오지 못했습니다.');
+    const target = latest.data.album;
+    if (target.photoCount > 0) return setDeleteOpen(true);
+    if (!window.confirm(`'${target.title}' 앨범을 삭제할까요?`)) return;
+    const result = await api(`/api/album/albums/${target._id}`, { method: 'DELETE' });
+    if (result.status === 409) {
+      // 그사이 사진이 올라왔다
+      await loadAlbum();
+      return setDeleteOpen(true);
+    }
     if (!result.ok) return setError(result.error || '앨범 삭제에 실패했습니다.');
     router.push('/album');
   };
@@ -264,7 +284,7 @@ function AlbumDetail() {
   const shown = sort === 'reactions' ? topPhotos : photos;
 
   return (
-    <main className="min-h-screen album-paper pb-28 lg:pb-12">
+    <main ref={root} className="min-h-screen bg-page pb-28 lg:pb-12">
       {me && album ? (
         <AlbumBanner
           album={album}
@@ -281,163 +301,170 @@ function AlbumDetail() {
         </div>
       )}
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
-        {!me && auth && (
-          <div className="flex items-center justify-between bg-surface rounded-lg border border-border px-4 py-3 text-sm">
-            <span className="text-muted">사진첩은 로그인해야 볼 수 있어요.</span>
-            <button
-              type="button"
-              onClick={openLogin}
-              className="h-11 px-4 rounded-lg bg-accent-gradient text-white font-semibold"
-            >
-              로그인
-            </button>
-          </div>
+      <div className="relative">
+        {me && album && photos && (
+          <PhotoGlow urls={photos.slice(0, 3).map((photo) => photo.thumbUrl)} color={album.color} />
         )}
-
-        {error && <div className="rounded-lg border border-danger text-danger px-4 py-3 text-sm">{error}</div>}
-
-        {me && album && (
-          <>
-            <div className="space-y-2 text-sm text-muted">
-              {album.description && <p className="text-base text-foreground break-words">{album.description}</p>}
-              {album.members.length > 0 && (
-                <p className="flex items-center gap-1.5">
-                  <Icon name="users" className="w-4 h-4 shrink-0" />
-                  {album.members.map(getPlayerDisplayName).join(', ')}
-                </p>
-              )}
-              <p>{playerSubject(album.createdBy)} 만든 앨범</p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Segmented
-                label="사진 정렬"
-                value={sort}
-                onChange={changeSort}
-                options={[
-                  { value: 'time', label: '시간순' },
-                  { value: 'reactions', label: '반응순' }
-                ]}
-              />
-              <Segmented
-                label="보기 방식"
-                value={layout}
-                onChange={changeLayout}
-                options={[
-                  { value: 'print', label: '붙여 보기', icon: 'photo' },
-                  { value: 'grid', label: '모아 보기', icon: 'layoutGrid' }
-                ]}
-              />
+        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+          {!me && auth && (
+            <div className="flex items-center justify-between bg-surface rounded-lg border border-border px-4 py-3 text-sm">
+              <span className="text-muted">사진첩은 로그인해야 볼 수 있어요.</span>
               <button
                 type="button"
-                onClick={() => fileInput.current?.click()}
-                className="max-lg:fixed max-lg:right-4 max-lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:shadow-lg lg:ml-auto inline-flex items-center gap-1.5 h-12 lg:h-11 px-4 rounded-lg bg-accent-gradient text-white text-sm font-semibold"
+                onClick={openLogin}
+                className="h-11 px-4 rounded-lg bg-accent-gradient text-white font-semibold"
               >
-                <Icon name="upload" className="w-4 h-4" />
-                사진 올리기
+                로그인
               </button>
-              <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={handleFiles} />
             </div>
+          )}
 
-            {(counts.total > 0 || notice) && (
-              <div className="bg-surface rounded-lg border border-border px-4 py-3 text-sm space-y-2">
-                {counts.total > 0 && (
-                  <>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-foreground">
-                        {counts.active > 0 ? '올리는 중' : '업로드 끝'}{' '}
-                        <span className="font-semibold tabular-nums">
-                          {counts.done}/{counts.total}
-                        </span>
-                        {counts.failed > 0 && <span className="text-danger"> · 실패 {counts.failed}</span>}
-                      </span>
-                      <span className="flex items-center gap-3">
-                        {counts.failed > 0 && counts.active === 0 && (
-                          <button type="button" onClick={queue.retryFailed} className="text-accent font-semibold">
-                            실패한 사진 다시 올리기
-                          </button>
-                        )}
-                        {counts.active === 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              queue.clear();
-                              setNotice(null);
-                            }}
-                            className="text-muted hover:text-foreground"
-                          >
-                            닫기
-                          </button>
-                        )}
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-surface-hover overflow-hidden">
-                      <div
-                        className="h-full bg-accent transition-all"
-                        style={{ width: `${(counts.done / counts.total) * 100}%` }}
-                      />
-                    </div>
-                    {counts.failed > 0 && (
-                      <p className="text-xs text-danger">
-                        {queue.items.find((item) => item.status === 'error')?.error}
-                      </p>
-                    )}
-                  </>
+          {error && <div className="rounded-lg border border-danger text-danger px-4 py-3 text-sm">{error}</div>}
+
+          {me && album && (
+            <>
+              <div className="album-readable w-fit space-y-2 text-sm text-foreground">
+                {album.description && <p className="text-base break-words">{album.description}</p>}
+                {album.members.length > 0 && (
+                  <p className="flex items-center gap-1.5">
+                    <Icon name="users" className="w-4 h-4 shrink-0" />
+                    {album.members.map(getPlayerDisplayName).join(', ')}
+                  </p>
                 )}
-                {notice && <p className="text-xs text-muted">{notice}</p>}
+                <p>{playerSubject(album.createdBy)} 만든 앨범</p>
               </div>
-            )}
 
-            {!shown ? (
-              <div className={printGrid} aria-label="사진 불러오는 중">
-                {Array.from({ length: 8 }, (_, i) => (
-                  <div key={i} className="album-print">
-                    <div className="loading-shimmer aspect-square" />
-                    <div className="h-11" />
-                  </div>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="album-readable flex items-center gap-4 max-lg:w-full max-lg:justify-between">
+                  <Choice
+                    label="사진 정렬"
+                    value={sort}
+                    onChange={changeSort}
+                    options={[
+                      { value: 'time', label: '시간순' },
+                      { value: 'reactions', label: '반응순' }
+                    ]}
+                  />
+                  <Choice
+                    label="보기 방식"
+                    value={layout}
+                    onChange={changeLayout}
+                    options={[
+                      { value: 'print', label: '붙여 보기', icon: 'photo' },
+                      { value: 'grid', label: '모아 보기', icon: 'layoutGrid' }
+                    ]}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  className="max-lg:fixed max-lg:right-4 max-lg:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-lg:z-30 max-lg:shadow-lg lg:ml-auto inline-flex items-center gap-1.5 h-12 lg:h-11 px-4 rounded-lg bg-accent-gradient text-white text-sm font-semibold"
+                >
+                  <Icon name="upload" className="w-4 h-4" />
+                  사진 올리기
+                </button>
+                <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={handleFiles} />
               </div>
-            ) : shown.length === 0 ? (
-              sort === 'reactions' ? (
-                <p className="py-10 text-center text-sm text-muted">아직 반응이 달린 사진이 없어요.</p>
-              ) : (
-                counts.active === 0 && (
-                  <button
-                    type="button"
-                    onClick={() => fileInput.current?.click()}
-                    className="w-full bg-surface rounded-lg border border-dashed border-border-strong p-10 text-center text-muted hover:bg-surface-hover"
-                  >
-                    <Icon name="photo" className="w-10 h-10 mx-auto mb-3" strokeWidth={1.5} />
-                    <p className="text-sm">아직 비어 있는 페이지예요. 사진을 붙여 보세요.</p>
-                  </button>
+
+              {(counts.total > 0 || notice) && (
+                <div className="bg-surface rounded-lg border border-border px-4 py-3 text-sm space-y-2">
+                  {counts.total > 0 && (
+                    <>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-foreground">
+                          {counts.active > 0 ? '올리는 중' : '업로드 끝'}{' '}
+                          <span className="font-semibold tabular-nums">
+                            {counts.done}/{counts.total}
+                          </span>
+                          {counts.failed > 0 && <span className="text-danger"> · 실패 {counts.failed}</span>}
+                        </span>
+                        <span className="flex items-center gap-3">
+                          {counts.failed > 0 && counts.active === 0 && (
+                            <button type="button" onClick={queue.retryFailed} className="text-accent font-semibold">
+                              실패한 사진 다시 올리기
+                            </button>
+                          )}
+                          {counts.active === 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                queue.clear();
+                                setNotice(null);
+                              }}
+                              className="text-muted hover:text-foreground"
+                            >
+                              닫기
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-surface-hover overflow-hidden">
+                        <div
+                          className="h-full bg-accent transition-all"
+                          style={{ width: `${(counts.done / counts.total) * 100}%` }}
+                        />
+                      </div>
+                      {counts.failed > 0 && (
+                        <p className="text-xs text-danger">
+                          {queue.items.find((item) => item.status === 'error')?.error}
+                        </p>
+                      )}
+                    </>
+                  )}
+                  {notice && <p className="text-xs text-muted">{notice}</p>}
+                </div>
+              )}
+
+              {!shown ? (
+                <div className={printGrid} aria-label="사진 불러오는 중">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <div key={i} className="album-print">
+                      <div className="loading-shimmer aspect-square" />
+                      <div className="h-11" />
+                    </div>
+                  ))}
+                </div>
+              ) : shown.length === 0 ? (
+                sort === 'reactions' ? (
+                  <p className="py-10 text-center text-sm text-muted">아직 반응이 달린 사진이 없어요.</p>
+                ) : (
+                  counts.active === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => fileInput.current?.click()}
+                      className="w-full bg-surface rounded-lg border border-dashed border-border-strong p-10 text-center text-muted hover:bg-surface-hover"
+                    >
+                      <Icon name="photo" className="w-10 h-10 mx-auto mb-3" strokeWidth={1.5} />
+                      <p className="text-sm">아직 비어 있는 페이지예요. 사진을 붙여 보세요.</p>
+                    </button>
+                  )
                 )
-              )
-            ) : layout === 'print' ? (
-              <div className={printGrid}>
-                {shown.map((photo) => (
-                  <PrintCard key={photo._id} photo={photo} onOpen={() => openViewer(photo._id)} />
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-1">
-                {shown.map((photo) => (
-                  <button
-                    key={photo._id}
-                    type="button"
-                    onClick={() => openViewer(photo._id)}
-                    className="aspect-square bg-surface-hover overflow-hidden"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.thumbUrl} alt={photoAlt(photo)} loading="lazy" className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-            <div ref={sentinel} />
-            {loadingMore && <p className="text-center text-sm text-muted">불러오는 중...</p>}
-          </>
-        )}
+              ) : layout === 'print' ? (
+                <div className={printGrid}>
+                  {shown.map((photo) => (
+                    <PrintCard key={photo._id} photo={photo} onOpen={() => openViewer(photo._id)} />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-1">
+                  {shown.map((photo) => (
+                    <button
+                      key={photo._id}
+                      type="button"
+                      onClick={() => openViewer(photo._id)}
+                      className="aspect-square bg-surface-hover overflow-hidden"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo.thumbUrl} alt={photoAlt(photo)} loading="lazy" className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div ref={sentinel} />
+              {loadingMore && <p className="text-center text-sm text-muted">불러오는 중...</p>}
+            </>
+          )}
+        </div>
       </div>
 
       {searching && (
@@ -464,6 +491,14 @@ function AlbumDetail() {
           onReact={react}
           onChange={updatePhoto}
           onGone={handleGone}
+        />
+      )}
+      {deleteOpen && album && (
+        <AlbumDeleteModal
+          album={album}
+          commentCount={commentCount}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => router.push('/album')}
         />
       )}
       {editOpen && album && (
@@ -494,7 +529,7 @@ function AlbumBanner({
 }) {
   return (
     <header
-      className="relative flex min-h-[220px] md:min-h-[300px] text-white"
+      className="relative z-20 flex min-h-[220px] md:min-h-[300px] text-white"
       style={{ backgroundColor: ALBUM_COLORS[album.color].value }}
     >
       {album.coverDisplayUrl && (
@@ -510,16 +545,12 @@ function AlbumBanner({
             <Icon name="chevronLeft" className="w-6 h-6" />
           </Link>
           {isCreator && (
-            <div className="flex gap-2">
-              <button type="button" onClick={onEdit} className="album-over" aria-label="앨범 수정">
-                <Icon name="pencil" className="w-5 h-5" />
-              </button>
-              {album.photoCount === 0 && (
-                <button type="button" onClick={onDelete} className="album-over" aria-label="앨범 삭제">
-                  <Icon name="trash" className="w-5 h-5" />
-                </button>
-              )}
-            </div>
+            <OverMenu
+              items={[
+                { label: '앨범 수정', icon: 'pencil', onSelect: onEdit },
+                { label: '앨범 삭제', icon: 'trash', danger: true, onSelect: onDelete }
+              ]}
+            />
           )}
         </div>
         <div className="min-w-0">
@@ -547,7 +578,8 @@ function AlbumBanner({
   );
 }
 
-function Segmented<T extends string>({
+// 상자 없는 선택 버튼. 아이콘이 있으면 아이콘만 보이고 글자는 이름표로 쓴다
+function Choice<T extends string>({
   label,
   value,
   options,
@@ -559,21 +591,29 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-lg border border-border-strong bg-page overflow-hidden">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={`inline-flex items-center gap-1 h-11 px-3 text-sm -outline-offset-2 ${
-            value === option.value ? 'bg-surface-hover text-foreground font-semibold' : 'text-muted hover:text-foreground'
-          }`}
-        >
-          {option.icon && <Icon name={option.icon} className="w-4 h-4" />}
-          {option.label}
-        </button>
-      ))}
+    <div role="group" aria-label={label} className="flex">
+      {options.map((option) => {
+        const selected = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            aria-label={option.icon && option.label}
+            title={option.icon && option.label}
+            onClick={() => onChange(option.value)}
+            className={`grid place-items-center h-11 min-w-11 -outline-offset-2 rounded-lg ${
+              option.icon
+                ? selected
+                  ? 'text-accent'
+                  : 'text-muted hover:text-foreground'
+                : `px-1.5 text-sm text-foreground ${selected ? 'font-bold' : 'opacity-80 hover:opacity-100'}`
+            }`}
+          >
+            {option.icon ? <Icon name={option.icon} className="w-6 h-6" /> : option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

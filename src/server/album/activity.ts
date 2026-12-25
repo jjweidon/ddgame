@@ -4,7 +4,7 @@ import Photo, { IPhoto, IPhotoReaction } from '@/models/Photo';
 import PhotoComment, { IPhotoComment } from '@/models/PhotoComment';
 import { PlayerCode } from '@/models/Game';
 import { photoKey, signView } from '@/server/album/storage';
-import { ALBUM_ACTIVITY_DAYS, ALBUM_ACTIVITY_LIMIT } from '@/constants/album';
+import { ALBUM_ACTIVITY_DAYS, ALBUM_ACTIVITY_LIMIT, LEGACY_REACTIONS } from '@/constants/album';
 
 type RawItem = {
   type: 'photos' | 'comment' | 'reaction';
@@ -15,7 +15,7 @@ type RawItem = {
   at: Date;
   count?: number;
   content?: string;
-  kind?: IPhotoReaction['kind'];
+  kind?: string;
 };
 
 /** 최근 소식 (내가 한 일 제외, 최신순). 사진 추가는 올린 사람 + 앨범 + 날짜(KST)로 묶는다 */
@@ -82,7 +82,7 @@ export async function getActivity(me: PlayerCode) {
       albumId: String(r.albumId),
       photoId: String(r._id),
       at: r.reactions.at,
-      kind: r.reactions.kind
+      kind: LEGACY_REACTIONS[r.reactions.kind] ?? r.reactions.kind
     }))
   ];
   raw.sort((a, b) => b.at.getTime() - a.at.getTime());

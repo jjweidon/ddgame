@@ -1,10 +1,10 @@
 import mongoose, { Schema, Types } from 'mongoose';
 import { VALID_PLAYERS, PlayerCode } from '@/models/Game';
-import { PHOTO_TITLE_MAX, REACTION_KINDS, ReactionKind } from '@/constants/album';
+import { PHOTO_TITLE_MAX } from '@/constants/album';
 
 export interface IPhotoReaction {
   player: PlayerCode;
-  kind: ReactionKind;
+  kind: string; // 이모지 하나. v0.1 문서에는 love·funny 같은 값이 남아 있다
   at: Date;
 }
 
@@ -41,7 +41,7 @@ const PhotoSchema = new Schema<IPhoto>({
       {
         _id: false,
         player: { type: String, enum: VALID_PLAYERS, required: true },
-        kind: { type: String, enum: REACTION_KINDS, required: true },
+        kind: { type: String, required: true },
         at: { type: Date, required: true }
       }
     ],

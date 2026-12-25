@@ -11,6 +11,7 @@ import {
   ALBUM_PLACE_MAX,
   ALBUM_TITLE_MAX,
   DEFAULT_ALBUM_COLOR,
+  LEGACY_REACTIONS,
   PHOTO_COMMENT_MAX
 } from '@/constants/album';
 
@@ -21,7 +22,7 @@ type AlbumFields = Pick<IAlbum, 'title' | 'date' | 'description' | 'color' | 'pl
 
 /**
  * 앨범 입력값 확인. 비운 선택 항목은 unset에 담는다.
- * 색·장소·함께한 사람은 요청에 아예 없으면 건드리지 않는다.
+ * 제목과 날짜 말고는 요청에 아예 없으면 건드리지 않는다.
  */
 export function parseAlbumFields(body: any):
   | { fields: AlbumFields; unset: Record<string, 1> }
@@ -40,8 +41,10 @@ export function parseAlbumFields(body: any):
 
   const fields: AlbumFields = { title, date };
   const unset: Record<string, 1> = {};
-  if (description) fields.description = description;
-  else unset.description = 1;
+  if (body.description !== undefined) {
+    if (description) fields.description = description;
+    else unset.description = 1;
+  }
 
   if (body.color !== undefined) {
     if (!ALBUM_COLOR_KEYS.includes(body.color)) return { error: '표지 색이 올바르지 않습니다.' };
@@ -93,7 +96,11 @@ export async function serializeAlbum(album: IAlbum) {
 }
 
 export const serializeReactions = (reactions?: IPhotoReaction[]) =>
-  (reactions ?? []).map(({ player, kind, at }) => ({ player, kind, at }));
+  (reactions ?? []).map(({ player, kind, at }) => ({
+    player,
+    kind: LEGACY_REACTIONS[kind] ?? kind,
+    at
+  }));
 
 export async function serializePhoto(photo: IPhoto, albumDate: string) {
   const albumId = String(photo.albumId);

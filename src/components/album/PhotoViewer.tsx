@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Icon from '@/components/Icon';
+import OverMenu from '@/components/album/OverMenu';
 import { Photo, photoAlt } from '@/components/album/shared';
 import PhotoInfo, { PhotoInfoProps } from '@/components/album/PhotoInfo';
 
@@ -63,9 +64,7 @@ export default function PhotoViewer({
   const prev = photos[index - 1];
   const next = photos[index + 1];
   const [infoOpen, setInfoOpen] = useState(true);
-  const [menuOpen, setMenuOpen] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const area = useVisibleArea();
@@ -86,26 +85,13 @@ export default function PhotoViewer({
       if (e.isComposing) return;
       if (e.key === 'Tab') return keepFocusInside(e, dialog.current);
       if (isEditable(e.target)) return; // 입력칸의 화살표는 커서 이동, Esc는 입력 취소
-      if (e.key === 'Escape') return menuOpen ? setMenuOpen(false) : onClose();
+      if (e.key === 'Escape') return onClose();
       if (e.key === 'ArrowLeft' && prev) onMove(prev._id);
       if (e.key === 'ArrowRight' && next) onMove(next._id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [prev, next, menuOpen, onClose, onMove]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: PointerEvent) => {
-      if (!menu.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
-  }, [menuOpen]);
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [photo._id]);
+  }, [prev, next, onClose, onMove]);
 
   // 옆 사진을 미리 받아 둔다
   useEffect(() => {
@@ -134,9 +120,6 @@ export default function PhotoViewer({
     const target = dx > 0 ? prev : next;
     if (target) onMove(target._id);
   };
-
-  const menuItem =
-    'flex items-center gap-2 w-full min-h-11 px-4 text-sm text-left text-foreground hover:bg-surface-hover disabled:text-muted disabled:hover:bg-transparent';
 
   return (
     <div
@@ -181,52 +164,25 @@ export default function PhotoViewer({
             {index + 1} / {total}
           </span>
           <div className="flex gap-2 pointer-events-auto" onClick={(e) => e.stopPropagation()}>
-            <div ref={menu} className="relative">
-              <button
-                type="button"
-                className="album-over"
-                aria-label="더보기"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((open) => !open)}
-              >
-                <Icon name="dots" className="w-6 h-6" />
-              </button>
-              {menuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-48 py-1 rounded-lg border border-border bg-surface shadow-lg z-10">
-                  <a href={photo.downloadUrl} className={menuItem} onClick={() => setMenuOpen(false)}>
-                    <Icon name="download" className="w-4 h-4" />
-                    저장
-                  </a>
-                  {onSetCover && (
-                    <button
-                      type="button"
-                      disabled={isCover}
-                      className={menuItem}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onSetCover(photo);
-                      }}
-                    >
-                      <Icon name="photo" className="w-4 h-4" />
-                      {isCover ? '지금 대표 사진이에요' : '대표 사진으로'}
-                    </button>
-                  )}
-                  {me === photo.uploader && (
-                    <button
-                      type="button"
-                      className={`${menuItem} text-danger`}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onDelete(photo);
-                      }}
-                    >
-                      <Icon name="trash" className="w-4 h-4" />
-                      삭제
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            <OverMenu
+              key={photo._id}
+              items={[
+                { label: '저장', icon: 'download', href: photo.downloadUrl },
+                ...(onSetCover
+                  ? [
+                      {
+                        label: isCover ? '지금 대표 사진이에요' : '대표 사진으로',
+                        icon: 'photo' as const,
+                        disabled: isCover,
+                        onSelect: () => onSetCover(photo)
+                      }
+                    ]
+                  : []),
+                ...(me === photo.uploader
+                  ? [{ label: '삭제', icon: 'trash' as const, danger: true, onSelect: () => onDelete(photo) }]
+                  : [])
+              ]}
+            />
             <button type="button" className="album-over" aria-label="닫기" onClick={onClose}>
               <Icon name="close" className="w-6 h-6" />
             </button>

@@ -5,7 +5,8 @@ import { PlayerCode } from '@/models/Game';
 import { jsonError, requireMember } from '@/server/auth';
 import { enforceWriteRateLimit } from '@/server/insung/rateLimit';
 import { isObjectId, serializeReactions } from '@/server/album/common';
-import { REACTION_KINDS, ReactionKind } from '@/constants/album';
+import { LEGACY_REACTIONS } from '@/constants/album';
+import { parseEmoji } from '@/utils/emoji';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,16 +16,18 @@ type Params = { params: Promise<{ id: string }> };
  * 내 반응을 바꾸는 업데이트 (kind가 null이면 취소).
  * 읽고 나서 쓰면 두 명이 동시에 누를 때 하나가 사라지므로 DB 안에서 한 번에 계산한다.
  */
-function reactionUpdate(me: PlayerCode, kind: ReactionKind | null) {
+function reactionUpdate(me: PlayerCode, kind: string | null) {
   const current = { $ifNull: ['$reactions', []] };
   const others = { $filter: { input: current, as: 'r', cond: { $ne: ['$$r.player', me] } } };
   if (!kind) return [{ $set: { reactions: others } }];
 
+  // 예전 도장 값(love 등)도 같은 이모지로 본다
+  const aliases = [kind, ...Object.keys(LEGACY_REACTIONS).filter((old) => LEGACY_REACTIONS[old] === kind)];
   const same = {
     $filter: {
       input: current,
       as: 'r',
-      cond: { $and: [{ $eq: ['$$r.player', me] }, { $eq: ['$$r.kind', kind] }] }
+      cond: { $and: [{ $eq: ['$$r.player', me] }, { $in: ['$$r.kind', aliases] }] }
     }
   };
   return [
@@ -33,7 +36,7 @@ function reactionUpdate(me: PlayerCode, kind: ReactionKind | null) {
         reactions: {
           $cond: [
             { $gt: [{ $size: same }, 0] },
-            current, // 같은 도장이면 찍은 시각도 그대로 둔다
+            current, // 같은 반응이면 누른 시각도 그대로 둔다
             { $concatArrays: [others, [{ player: me, kind, at: new Date() }]] }
           ]
         }
@@ -42,7 +45,7 @@ function reactionUpdate(me: PlayerCode, kind: ReactionKind | null) {
   ];
 }
 
-async function setReaction(params: Params['params'], readKind: () => Promise<ReactionKind | null | undefined>) {
+async function setReaction(params: Params['params'], readKind: () => Promise<string | null | undefined>) {
   try {
     await dbConnect();
     const auth = await requireMember();
@@ -52,7 +55,7 @@ async function setReaction(params: Params['params'], readKind: () => Promise<Rea
     const { id } = await params;
     if (!isObjectId(id)) return jsonError('유효하지 않은 사진 ID입니다.', 400);
     const kind = await readKind();
-    if (kind === undefined) return jsonError('도장 종류가 올바르지 않습니다.', 400);
+    if (kind === undefined) return jsonError('이모지 하나만 보낼 수 있습니다.', 400);
 
     const photo = await Photo.findOneAndUpdate({ _id: id }, reactionUpdate(auth.me, kind), { new: true })
       .select({ reactions: 1 })
@@ -69,7 +72,7 @@ async function setReaction(params: Params['params'], readKind: () => Promise<Rea
 export async function PUT(request: Request, { params }: Params) {
   return setReaction(params, async () => {
     const body = await request.json().catch(() => null);
-    return REACTION_KINDS.find((kind) => kind === body?.kind);
+    return parseEmoji(body?.kind) ?? undefined;
   });
 }
 

@@ -4,7 +4,7 @@
  */
 body:has(.album-theme),
 .album-theme {
-  --token-page: #e8ebe4;
+  --token-page: #eef0ea;
   --token-surface: #f7f8f4;
   --token-surface-hover: #dde2d8;
   --token-foreground: #1d2622;
@@ -74,15 +74,142 @@ body:has(.album-theme) .bg-accent-gradient {
 
 /* 아래는 Tailwind 유틸리티 클래스로 덮어쓸 수 있게 components 레이어에 둔다 */
 @layer components {
-  /* 속지 */
-  .album-paper {
-    background-color: var(--token-page);
-    background-image: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--token-border) 50%, transparent) 1px,
-      transparent 1px
+  /* 사진 빛: 사진 썸네일을 크게 흐려 배경 위쪽을 물들인다. transform만 움직인다 */
+  .album-glow {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 430px;
+    overflow: hidden;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(#000 35%, transparent);
+    mask-image: linear-gradient(#000 35%, transparent);
+  }
+  .album-glow span {
+    position: absolute;
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    background-size: cover;
+    background-position: center;
+    filter: blur(48px) saturate(1.35);
+    opacity: 0.6;
+    will-change: transform;
+    animation: album-drift-a 38s ease-in-out infinite alternate;
+  }
+  .album-glow span:nth-child(1) { left: -90px; top: -70px; }
+  .album-glow span:nth-child(2) { right: -90px; top: -20px; animation-name: album-drift-b; animation-duration: 32s; }
+  .album-glow span:nth-child(3) { left: 60px; top: 120px; animation-name: album-drift-c; animation-duration: 44s; }
+  @media (min-width: 768px) {
+    .album-glow span:nth-child(1) { left: 6%; }
+    .album-glow span:nth-child(2) { right: 6%; }
+    .album-glow span:nth-child(3) { left: calc(50% - 150px); top: 60px; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .album-glow span { opacity: 0.45; }
+  }
+  @keyframes album-drift-a { to { transform: translate3d(36px, 24px, 0); } }
+  @keyframes album-drift-b { to { transform: translate3d(-32px, 28px, 0); } }
+  @keyframes album-drift-c { to { transform: translate3d(28px, -30px, 0); } }
+
+  /* 빛 위에 놓이는 글자 뒤에 배경색을 옅게 깐다. 어떤 사진이 와도 읽히게 */
+  .album-readable {
+    position: relative;
+    isolation: isolate;
+  }
+  .album-readable::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -16px -20px;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--token-page) 80%, transparent);
+    filter: blur(12px);
+    pointer-events: none;
+  }
+
+  /* 35mm 필름 띠 */
+  .album-film-clip {
+    overflow-x: clip;
+    padding: 10px 0;
+  }
+  .album-film {
+    --frame: 104px;
+    --frame-height: 78px;
+    --frame-gap: 6px;
+    --hole: 22px; /* 칸 간격(110px)의 약수라 이어 붙여도 구멍이 어긋나지 않는다 */
+    width: 104%;
+    margin-left: -2%;
+    overflow: hidden;
+    background: #17150f;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
+    transform: rotate(-2deg);
+    scrollbar-width: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .album-film::-webkit-scrollbar { display: none; }
+  @media (min-width: 768px) {
+    .album-film-clip { padding: 26px 0; }
+    .album-film {
+      --frame: 160px;
+      --frame-height: 120px;
+      --frame-gap: 8px;
+      --hole: 21px; /* 칸 간격 168px의 약수 */
+    }
+  }
+  .album-film-track {
+    --holes: repeating-linear-gradient(
+      90deg,
+      transparent 0 6px,
+      #e9e5d8 6px 16px,
+      transparent 16px var(--hole)
     );
-    background-size: 20px 20px;
+    display: flex;
+    width: max-content;
+    padding: 16px 0;
+    background: var(--holes) 0 4px / 100% 8px no-repeat, var(--holes) 0 calc(100% - 4px) / 100% 8px no-repeat;
+    animation: album-film var(--film-seconds) linear infinite;
+    will-change: transform;
+  }
+  @keyframes album-film { to { transform: translate3d(var(--film-shift), 0, 0); } }
+  .album-film-frame {
+    flex: none;
+    width: var(--frame);
+    height: var(--frame-height);
+    margin: 0 calc(var(--frame-gap) / 2);
+    border-radius: 2px;
+    overflow: hidden;
+    background: #2b2820;
+  }
+  .album-film-blank {
+    height: calc(var(--frame-height) + 32px);
+  }
+  .album-film-frame:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+  .album-film[data-holding='true'] .album-film-track { animation-play-state: paused; }
+  @media (hover: hover) {
+    .album-film:hover .album-film-track { animation-play-state: paused; }
+  }
+  .album-film[data-manual='true'] { overflow-x: auto; }
+  .album-film[data-manual='true'] .album-film-track { animation: none; }
+  [data-hidden] .album-film-track,
+  [data-hidden] .album-glow span { animation-play-state: paused; }
+
+  /* 이모지는 기기 기본 글꼴로 */
+  .album-emoji {
+    font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+  /* 꾹 누를 때 글자 선택이나 길게 누르기 메뉴가 뜨지 않게 */
+  .album-press {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
   }
 
   /* 손글씨: 사진 제목과 추억 문구에만, 20px 이상으로 */
@@ -145,18 +272,6 @@ body:has(.album-theme) .bg-accent-gradient {
     background: rgb(0 0 0 / 65%);
   }
 
-  /* 도장 */
-  .album-stamp[data-on='true'] {
-    transform: rotate(-8deg);
-  }
-  .album-stamp[data-pressed='true'] {
-    animation: album-stamp 180ms ease-out;
-  }
-  @keyframes album-stamp {
-    from { transform: rotate(-8deg) scale(1.4); }
-    to { transform: rotate(-8deg) scale(1); }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .album-cover,
     .album-print {
@@ -165,11 +280,18 @@ body:has(.album-theme) .bg-accent-gradient {
     a.album-cover:hover {
       transform: none;
     }
-    .album-stamp[data-on='true'] {
-      transform: none;
-    }
-    .album-stamp[data-pressed='true'] {
+    .album-glow span:nth-child(n) {
       animation: none;
+    }
+    /* 흐르는 대신 손으로 밀어 본다 */
+    .album-film {
+      overflow-x: auto;
+    }
+    .album-film-track {
+      animation: none;
+    }
+    .album-film [data-copy] {
+      display: none;
     }
   }
 }

@@ -8,10 +8,15 @@ import { useAuth } from '@/components/AuthProvider';
 import ActivityBell from '@/components/album/ActivityBell';
 import AlbumCover from '@/components/album/AlbumCover';
 import AlbumFormModal from '@/components/album/AlbumFormModal';
-import Memories from '@/components/album/Memories';
+import FilmStrip from '@/components/album/FilmStrip';
+import { OnThisDay, RandomMemory, useMemories } from '@/components/album/Memories';
+import PhotoGlow from '@/components/album/PhotoGlow';
 import { Album, api } from '@/components/album/shared';
+import { usePauseWhenHidden } from '@/components/album/usePauseWhenHidden';
+import { DEFAULT_ALBUM_COLOR } from '@/constants/album';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 
+const column = 'relative max-w-5xl mx-auto px-4 sm:px-6';
 const shelf = 'grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5';
 
 export default function AlbumListPage() {
@@ -20,6 +25,8 @@ export default function AlbumListPage() {
   const [albums, setAlbums] = useState<Album[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const memories = useMemories(Boolean(me));
+  const root = usePauseWhenHidden<HTMLElement>();
 
   const fetchAlbums = useCallback(async () => {
     const result = await api<{ albums: Album[] }>('/api/album/albums');
@@ -46,13 +53,16 @@ export default function AlbumListPage() {
     return [...groups];
   }, [albums]);
 
+  const covers = albums?.flatMap((album) => album.coverUrl ?? []).slice(0, 3) ?? [];
+
   return (
-    <main className="min-h-screen album-paper py-8 px-4 sm:px-6">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <main ref={root} className="relative min-h-screen bg-page py-8">
+      {albums && <PhotoGlow urls={covers} color={albums[0]?.color ?? DEFAULT_ALBUM_COLOR} />}
+      <div className={`${column} z-20 space-y-6`}>
         <div className="flex items-center justify-between gap-3">
-          <div>
+          <div className="album-readable">
             <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">뚱팸 사진첩</h1>
-            <p className="text-sm text-muted mt-1">우리끼리만 보는 모임·여행 사진</p>
+            <p className="text-sm text-foreground mt-1">우리끼리만 보는 모임·여행 사진</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link
@@ -94,13 +104,18 @@ export default function AlbumListPage() {
 
         {error && <div className="rounded-lg border border-danger text-danger px-4 py-3 text-sm">{error}</div>}
 
-        {me && <Memories key={me} />}
+      </div>
+
+      {me && <FilmStrip key={me} />}
+
+      <div className={`${column} mt-6 space-y-8`}>
+        {memories.data && <OnThisDay onThisDay={memories.data.onThisDay} />}
 
         {me && (
           <section className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-foreground">
-                앨범 {albums && <span className="text-muted font-normal text-base">{albums.length}</span>}
+              <h2 className="album-readable text-xl font-semibold text-foreground">
+                앨범 {albums && <span className="font-normal text-base">{albums.length}</span>}
               </h2>
               <button
                 type="button"
@@ -136,6 +151,8 @@ export default function AlbumListPage() {
             )}
           </section>
         )}
+
+        {memories.data?.random && <RandomMemory random={memories.data.random} onDraw={memories.draw} />}
       </div>
 
       {createOpen && (

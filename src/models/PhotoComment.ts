@@ -24,5 +24,6 @@ const PhotoCommentSchema = new Schema<IPhotoComment>({
 
 PhotoCommentSchema.index({ photoId: 1, createdAt: 1, _id: 1 });
 PhotoCommentSchema.index({ createdAt: -1 });
+PhotoCommentSchema.index({ albumId: 1 });
 
 export default mongoose.models.PhotoComment || mongoose.model<IPhotoComment>('PhotoComment', PhotoCommentSchema);

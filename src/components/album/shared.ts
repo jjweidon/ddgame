@@ -1,5 +1,5 @@
 import type { PlayerCode } from '@/components/LoginModal';
-import type { AlbumColor, ReactionKind } from '@/constants/album';
+import type { AlbumColor } from '@/constants/album';
 import { josa } from '@/utils/korean';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 
@@ -19,7 +19,7 @@ export type Album = {
   coverDisplayUrl: string | null; // 배너용 큰 사진
 };
 
-export type Reaction = { player: PlayerCode; kind: ReactionKind; at: string };
+export type Reaction = { player: PlayerCode; kind: string; at: string };
 
 export type PhotoComment = {
   _id: string;

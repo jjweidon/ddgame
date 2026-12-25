@@ -29,6 +29,7 @@ export default function AlbumFormModal({
   const [title, setTitle] = useState(album?.title ?? '');
   const [date, setDate] = useState(album?.date ?? getKstToday());
   const [description, setDescription] = useState(album?.description ?? '');
+  const hasDescription = Boolean(album?.description); // 설명은 새로 받지 않고, 있던 것만 고치거나 지울 수 있다
   const [color, setColor] = useState(album?.color ?? DEFAULT_ALBUM_COLOR);
   const [place, setPlace] = useState(album?.place ?? '');
   const [members, setMembers] = useState<PlayerCode[]>(album?.members ?? []);
@@ -42,7 +43,7 @@ export default function AlbumFormModal({
     setError(null);
     const result = await api<{ album: Album }>(album ? `/api/album/albums/${album._id}` : '/api/album/albums', {
       method: album ? 'PATCH' : 'POST',
-      body: JSON.stringify({ title, date, description, color, place, members })
+      body: JSON.stringify({ title, date, color, place, members, ...(hasDescription && { description }) })
     });
     setSaving(false);
     if (!result.ok || !result.data) return setError(result.error || '저장에 실패했습니다.');
@@ -80,15 +81,17 @@ export default function AlbumFormModal({
           <span className="block mb-1.5 text-sm text-muted">모임 날짜</span>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className={inputClass} />
         </label>
-        <label className="block">
-          <span className="block mb-1.5 text-sm text-muted">한 줄 설명 (선택)</span>
-          <input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={ALBUM_DESCRIPTION_MAX}
-            className={inputClass}
-          />
-        </label>
+        {hasDescription && (
+          <label className="block">
+            <span className="block mb-1.5 text-sm text-muted">설명</span>
+            <input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={ALBUM_DESCRIPTION_MAX}
+              className={inputClass}
+            />
+          </label>
+        )}
         <label className="block">
           <span className="block mb-1.5 text-sm text-muted">장소 (선택)</span>
           <input

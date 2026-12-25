@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Icon from '@/components/Icon';
 import type { PlayerCode } from '@/components/LoginModal';
-import { PHOTO_REACTIONS, ReactionKind } from '@/constants/album';
 import { api, formatRelativeTime, playerSubject } from '@/components/album/shared';
 
 type ActivityItem = {
@@ -20,7 +19,7 @@ type ActivityItem = {
   unread: boolean;
   count?: number;
   content?: string;
-  kind?: ReactionKind;
+  kind?: string;
 };
 type Activity = { items: ActivityItem[]; unreadCount: number };
 
@@ -29,8 +28,7 @@ const describe = (item: ActivityItem) => {
   if (item.type === 'photos') return `${who} '${item.albumTitle}'에 사진 ${item.count}장을 올렸어요`;
   const photo = `'${item.photoTitle || item.albumTitle}' 사진에`;
   if (item.type === 'comment') return `${who} ${photo} 코멘트를 남겼어요`;
-  const label = PHOTO_REACTIONS.find((r) => r.kind === item.kind)?.label;
-  return `${who} ${photo} '${label}' 도장을 찍었어요`;
+  return `${who} ${photo} ${item.kind} 반응을 남겼어요`;
 };
 
 // 새 소식 종 버튼과 목록. 목록을 열면 받은 데까지 읽음 처리한다

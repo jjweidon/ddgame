@@ -14,6 +14,10 @@ const MAX_EDGE = 20000;
 const isDimension = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_EDGE;
 
+/** 올리는 사이에 앨범이 지워졌으면 이미 올라간 파일도 치운다 */
+const discardUpload = (keys: string[]) =>
+  deleteObjects(keys).catch((error) => console.error('지워진 앨범의 업로드 파일 정리 실패:', error));
+
 // 업로드 확정: R2에 두 파일이 실제로 올라왔는지 확인한 뒤 사진을 등록 (한 장씩)
 export async function POST(request: Request) {
   try {
@@ -29,9 +33,12 @@ export async function POST(request: Request) {
     const validTakenAt = takenAt && !Number.isNaN(takenAt.getTime()) ? takenAt : undefined;
 
     const album = await Album.findById(albumId).select({ date: 1, coverPhotoId: 1 }).lean<IAlbum>();
-    if (!album) return jsonError('앨범을 찾을 수 없습니다.', 404);
-
     const keys = [photoKey(albumId, photoId, 'display'), photoKey(albumId, photoId, 'thumb')];
+    if (!album) {
+      await discardUpload(keys);
+      return jsonError('앨범을 찾을 수 없습니다.', 404);
+    }
+
     const [displayBytes, thumbBytes] = await Promise.all(keys.map(getObjectSize));
     if (displayBytes === null || thumbBytes === null) {
       return jsonError('업로드된 파일을 찾을 수 없습니다. 다시 올려 주세요.', 400);
@@ -60,10 +67,15 @@ export async function POST(request: Request) {
       throw error;
     }
 
-    await Album.updateOne(
+    const { matchedCount } = await Album.updateOne(
       { _id: albumId },
       { $inc: { photoCount: 1 }, ...(!album.coverPhotoId && { $set: { coverPhotoId: photo._id } }) }
     );
+    if (matchedCount === 0) {
+      await Photo.deleteOne({ _id: photo._id });
+      await discardUpload(keys);
+      return jsonError('앨범을 찾을 수 없습니다.', 404);
+    }
 
     return NextResponse.json(
       { success: true, data: { photo: await serializePhoto(photo.toObject(), album.date) } },

@@ -93,11 +93,13 @@ export async function deleteObjects(keys: string[]) {
   for (let i = 0; i < keys.length; i += 1000) {
     const chunk = keys.slice(i, i + 1000);
     if (chunk.length === 0) continue;
-    await getClient().send(
+    const result = await getClient().send(
       new DeleteObjectsCommand({
         Bucket: getBucket(),
         Delete: { Objects: chunk.map((Key) => ({ Key })), Quiet: true }
       })
     );
+    // 일부만 실패하면 예외 없이 Errors로 온다
+    if (result.Errors?.length) console.error('R2 파일 삭제 일부 실패:', result.Errors);
   }
 }

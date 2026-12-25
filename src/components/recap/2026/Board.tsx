@@ -1,6 +1,6 @@
 'use client';
 
-import { RECAP_PLAYERS } from '@/utils/recap2026/base';
+import { Player } from '@/utils/recap2026/types';
 import { Chip, cx } from './kit';
 import styles from './recap.module.css';
 
@@ -11,7 +11,7 @@ const RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2']
 const SUITS = ['\u2660\uFE0E', '\u2665\uFE0E', '\u2663\uFE0E', '\u2666\uFE0E'];
 
 /** 장면 뒤에 늘 남아 있는 시퀀스 보드. 대각선 다섯 칸에 챕터마다 칩이 놓인다 */
-export function Board({ chips, lit, complete }: { chips: number; lit: boolean; complete?: boolean }) {
+export function Board({ chips, lit, complete }: { chips: Player[]; lit: boolean; complete?: boolean }) {
   return (
     <div className={cx(styles.board, lit && styles.boardLit, complete && styles.boardComplete)} aria-hidden="true">
       {Array.from({ length: ROWS * COLUMNS }, (_, index) => {
@@ -26,7 +26,7 @@ export function Board({ chips, lit, complete }: { chips: number; lit: boolean; c
           >
             <span>{RANKS[(index * 5) % RANKS.length]}</span>
             <span>{SUITS[suit]}</span>
-            {slot >= 0 && slot < chips && <Chip player={RECAP_PLAYERS[slot]} className={styles.boardChip} />}
+            {slot >= 0 && slot < chips.length && <Chip player={chips[slot]} className={styles.boardChip} />}
           </span>
         );
       })}

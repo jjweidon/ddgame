@@ -5,6 +5,7 @@ import { CHIPS, FELT, GOLD } from '@/components/recap/2026/theme';
 import { loadStory2026 } from '@/server/recap2026';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 import { CardStat, cardStats } from '@/components/recap/2026/cardStats';
+import { standingsOf } from '@/components/recap/2026/format';
 import { RECAP_PLAYERS } from '@/utils/recap2026/base';
 import { Player, Story } from '@/utils/recap2026/types';
 
@@ -143,13 +144,12 @@ function PersonalPanel({ story, player }: { story: Story; player: Player }) {
 }
 
 function StandingsPanel({ story }: { story: Story }) {
-  const standings = [...RECAP_PLAYERS].sort((a, b) => story.perPlayer[a].rank - story.perPlayer[b].rank);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
       <div style={{ display: 'flex', marginBottom: 34, fontSize: 84, fontWeight: 900, letterSpacing: -3 }}>
         다섯 명의 한 해
       </div>
-      {standings.map((player) => (
+      {standingsOf(story).map((player) => (
         <div
           key={player}
           style={{
@@ -237,7 +237,7 @@ export async function GET(request: Request) {
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <div style={{ position: 'absolute', left: 40, right: 40, top: 48, height: 14, background: GOLD }} />
-              {RECAP_PLAYERS.map((member) => (
+              {standingsOf(story).map((member) => (
                 <div key={member} style={{ display: 'flex', margin: '0 14px' }}>
                   <CardChip player={member} size={110} />
                 </div>

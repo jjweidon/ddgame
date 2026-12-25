@@ -7,6 +7,7 @@ import { Player, Story } from '@/utils/recap2026/types';
 import { Board } from './Board';
 import { RecapProvider, RecapValue, Viewer } from './context';
 import { recapFont } from './font';
+import { standingsOf } from './format';
 import { useReducedMotion } from './hooks';
 import { Button, Chip, cx } from './kit';
 import { FireIce } from './scenes/FireIce';
@@ -95,7 +96,7 @@ function MuteButton() {
 function Message({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
   return (
     <Stage>
-      <Board chips={0} lit={false} />
+      <Board chips={[]} lit={false} />
       <div className={styles.topBar}>
         <span />
         <CloseLink />
@@ -171,13 +172,15 @@ function Player2026({ story }: { story: Story }) {
 
   const placed = step === 0 ? 0 : step - 1 + (placing ? 1 : 0);
   const Chapter = CHAPTERS[step - 1];
+  // 최종 1위부터 순위대로 놓는다
+  const chipOrder = useMemo(() => standingsOf(story), [story]);
 
   return (
     <Stage>
-      <Board chips={placed} lit={placing || step === FINALE} complete={step === FINALE} />
+      <Board chips={chipOrder.slice(0, placed)} lit={placing || step === FINALE} complete={step === FINALE} />
       <div className={styles.topBar}>
         <div className={styles.slots} role="img" aria-label={`칩 ${CHAPTERS.length}개 중 ${placed}개`}>
-          {RECAP_PLAYERS.map((player, index) => (
+          {chipOrder.map((player, index) => (
             <span key={player} className={cx(styles.slot, index === step - 1 && styles.slotCurrent)}>
               {index < placed && <Chip player={player} size="100%" className={styles.slotChip} />}
             </span>

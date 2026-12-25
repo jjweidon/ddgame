@@ -5,7 +5,7 @@ import { josa } from '@/utils/korean';
 import { RECAP_PLAYERS } from '@/utils/recap2026/base';
 import { Player, Story } from '@/utils/recap2026/types';
 import { useRecap } from '../context';
-import { championOf, nameOf, oneDecimal, teamName, timeLabel } from '../format';
+import { championOf, nameOf, oneDecimal, standingsOf, teamName, timeLabel } from '../format';
 import { Button, Chip, GoldBurst, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
 import styles from '../recap.module.css';
@@ -275,7 +275,7 @@ function Race({ onDone }: { onDone: () => void }) {
 function Result({ onNext }: { onNext?: () => void }) {
   const { story, complete, announce } = useRecap();
   const champion = championOf(story);
-  const standings = [...RECAP_PLAYERS].sort((a, b) => story.perPlayer[a].rank - story.perPlayer[b].rank);
+  const standings = standingsOf(story);
   const name = nameOf(champion);
   const gap = story.perPlayer[champion].winrate - story.perPlayer[standings[1]].winrate;
   const late = story.lock.locked ? story.lock.changes.filter((change) => change.no > story.lock.stopNo) : [];

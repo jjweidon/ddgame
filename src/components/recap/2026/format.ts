@@ -1,4 +1,5 @@
 import { getPlayerDisplayName } from '@/utils/playerNames';
+import { RECAP_PLAYERS } from '@/utils/recap2026/base';
 import { Player, Story } from '@/utils/recap2026/types';
 
 export const nameOf = (player: Player) => getPlayerDisplayName(player);
@@ -27,6 +28,10 @@ const clock = new Intl.DateTimeFormat('ko-KR', {
   hourCycle: 'h23'
 });
 export const timeLabel = (iso: string) => clock.format(new Date(iso));
+
+/** 최종 1위부터 순위대로 */
+export const standingsOf = (story: Story): Player[] =>
+  [...RECAP_PLAYERS].sort((a, b) => story.perPlayer[a].rank - story.perPlayer[b].rank);
 
 export const championOf = (story: Story): Player =>
   Object.values(story.perPlayer).find((summary) => summary.rank === 1)!.player;

@@ -102,18 +102,25 @@ export interface PlayerSummary extends Rate {
   played: number;
   prev: (Rate & { rank: number }) | null;
   partner: ({ player: Player } & Rate) | null;
+  /** 같은 팀일 때 승률이 가장 낮은 사람 */
+  worstPartner: ({ player: Player } & Rate) | null;
   nemesis: ({ player: Player } & Rate) | null;
+  /** 상대 팀일 때 내 승률이 가장 높은 사람 */
+  prey: ({ player: Player } & Rate) | null;
   winStreak: number;
   winRun: Streak;
   loseRun: Streak;
-  /** 누적 승률이 하루 동안 가장 많이 오른 날과 떨어진 날 (그 전까지 20판 이상 했을 때만) */
-  bestDay: DayChange | null;
-  worstDay: DayChange | null;
+  /** 그날 판 수·순승수·순위 변동을 함께 본 최고의 날과 최악의 날 */
+  bestDay: DayResult | null;
+  worstDay: DayResult | null;
   leadDays: number;
 }
 
-export interface DayChange extends Rate {
+export interface DayResult extends Rate {
   date: string;
+  /** 그날 시작과 끝의 순위. 순위 집계 전이면 null */
+  rankFrom: number | null;
+  rankTo: number | null;
   /** 그날 하루 누적 승률 변화(%p) */
   change: number;
 }

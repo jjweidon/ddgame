@@ -20,11 +20,14 @@ SCREEN = [
 ]
 CARD = [
     ROOT / 'src/app/api/sequence/recap/2026/card/route.tsx',
+    ROOT / 'src/components/recap/2026/cardStats.ts',
+    ROOT / 'src/components/recap/2026/format.ts',
+    ROOT / 'src/utils/korean.ts',
     *(ROOT / 'src/utils/recap2026').glob('*.ts'),
     ROOT / 'src/utils/playerNames.ts',
 ]
 ASCII = ''.join(map(chr, range(0x20, 0x7F)))
-EXTRA = '·~−←→\u00a0월일오전후'
+EXTRA = '·~−←→▲▼\u00a0월일오전후'
 
 
 def build(source: Path, target: Path, files, flavor: str):

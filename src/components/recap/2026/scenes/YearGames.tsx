@@ -156,7 +156,7 @@ export function YearGames() {
     return (
       <Scene
         key="reveal"
-        title="올해 우리가 한 판"
+        title="올해 우리가 한 게임"
         note={settled ? compared : '\u00A0'}
         actions={settled && <Button onClick={() => setPhase('tickets')}>언제 모였는지 보기</Button>}
       >

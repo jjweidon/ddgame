@@ -1,45 +1,23 @@
 'use client';
 
 import { CSSProperties, useEffect, useRef, useState } from 'react';
-import { RECAP_PLAYERS } from '@/utils/recap2026/base';
+import { Player } from '@/utils/recap2026/types';
 import { loadCard } from '../card';
+import { cardStats } from '../cardStats';
 import { useRecap } from '../context';
-import { josa } from '@/utils/korean';
-import { DayChange, Player, Streak } from '@/utils/recap2026/types';
-import { dayLabel, nameOf, oneDecimal, rangeLabel, whole } from '../format';
+import { nameOf, oneDecimal } from '../format';
 import { useTilt } from '../hooks';
 import { Button, Chip, Scene, cx } from '../kit';
 import { getSound, vibrate } from '../sound';
 import { CHIPS } from '../theme';
 import styles from '../recap.module.css';
 
-const streakText = (run: Streak, unit: string) => `${run.length}${unit} · ${rangeLabel(run.from, run.to)}`;
-const dayText = (day: DayChange) =>
-  `${dayLabel(day.date)} · ${day.change > 0 ? '+' : '−'}${oneDecimal(Math.abs(day.change))}%p`;
-
 function TitleCard({ player, flipped, onFlip }: { player: Player; flipped: boolean; onFlip: () => void }) {
   const { story, reduced } = useRecap();
   const ref = useRef<HTMLButtonElement>(null);
   const tilt = useTilt(ref, !reduced);
-  const me = story.perPlayer[player];
   const title = story.titles[player];
-  const change = me.prev ? me.winrate - me.prev.winrate : null;
-  const rows: Array<[string, string]> = [
-    [
-      '승률',
-      `${oneDecimal(me.winrate)}%${change === null ? '' : ` (작년보다 ${change >= 0 ? '+' : '−'}${oneDecimal(Math.abs(change))}%p)`}`
-    ],
-    ...(me.partner
-      ? [['최고의 파트너', `${nameOf(me.partner.player)}${josa(nameOf(me.partner.player), '이랑/랑')} ${whole(me.partner.winrate)}%`] as [string, string]]
-      : []),
-    ...(me.nemesis
-      ? [['버거운 상대', `${nameOf(me.nemesis.player)} 상대로 ${whole(me.nemesis.winrate)}%`] as [string, string]]
-      : []),
-    ['최장 연승', streakText(me.winRun, '연승')],
-    ...(me.loseRun.length > 0 ? [['최장 연패', streakText(me.loseRun, '연패')] as [string, string]] : []),
-    ...(me.bestDay ? [['승률 제일 오른 날', dayText(me.bestDay)] as [string, string]] : []),
-    ...(me.worstDay ? [['승률 제일 떨어진 날', dayText(me.worstDay)] as [string, string]] : [])
-  ];
+  const stats = cardStats(story, player);
 
   return (
     <button
@@ -59,22 +37,39 @@ function TitleCard({ player, flipped, onFlip }: { player: Player; flipped: boole
           <span className={styles.holo} />
         </span>
         <span className={styles.meBack}>
-          <span className={styles.meName}>
-            <Chip player={player} size="32px" />
-            {nameOf(player)}
+          <span className={styles.meBand}>
+            <Chip player={player} size="30px" />
+            <span className={styles.meBandName}>{nameOf(player)}</span>
+            <span className={styles.meBandYear}>SEQUENCE {story.year}</span>
           </span>
           <strong className={styles.meTitle}>{title.name}</strong>
           <span className={styles.meReason}>{title.reason}</span>
-          <span className={styles.meRows}>
-            {rows.map(([label, value]) => (
-              <span key={label}>
-                <span>{label}</span>
-                <b>{value}</b>
+          <span className={styles.meHero}>
+            <span className={styles.meRate}>
+              {stats.winrate}
+              <small>승률</small>
+            </span>
+            <span className={styles.meFacts}>
+              <b>최종 {stats.rank}</b>
+              <span>{stats.record}</span>
+              <span>{stats.versus}</span>
+            </span>
+          </span>
+          <span className={styles.mePairs}>
+            {stats.pairs.map(([good, bad]) => (
+              <span key={good.label} className={styles.mePair}>
+                {[good, bad].map((stat, index) => (
+                  <span key={stat.label} className={cx(styles.meStat, index === 1 && styles.meStatBad)}>
+                    <span className={styles.meStatLabel}>
+                      <i aria-hidden="true">{index === 0 ? '▲' : '▼'}</i>
+                      {stat.label}
+                    </span>
+                    <b>{stat.value}</b>
+                    <span className={styles.meStatDetail}>{stat.detail || '\u00A0'}</span>
+                  </span>
+                ))}
               </span>
             ))}
-          </span>
-          <span className={styles.meSerial}>
-            {story.year} · {RECAP_PLAYERS.indexOf(player) + 1}/{RECAP_PLAYERS.length}
           </span>
           <span className={styles.holo} />
         </span>

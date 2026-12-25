@@ -206,11 +206,6 @@ function Player2026({ story }: { story: Story }) {
             }}
           />
         )}
-        {placing && (
-          <p className={styles.placing}>
-            {placed === CHAPTERS.length - 1 ? '마지막 한 칸' : `${CHAPTERS.length - placed}칸 남음`}
-          </p>
-        )}
         {value && !placing && (
           <RecapProvider value={value}>
             {Chapter && <Chapter key={step} />}

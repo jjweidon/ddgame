@@ -4,6 +4,7 @@ import { ImageResponse } from 'next/og';
 import { CHIPS, FELT, GOLD } from '@/components/recap/2026/theme';
 import { loadStory2026 } from '@/server/recap2026';
 import { getPlayerDisplayName } from '@/utils/playerNames';
+import { CardStat, cardStats } from '@/components/recap/2026/cardStats';
 import { RECAP_PLAYERS } from '@/utils/recap2026/base';
 import { Player, Story } from '@/utils/recap2026/types';
 
@@ -40,45 +41,103 @@ function CardChip({ player, size }: { player: Player; size: number }) {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Stat({ stat, bad }: { stat: CardStat; bad: boolean }) {
   return (
     <div
       style={{
         display: 'flex',
-        justifyContent: 'space-between',
-        padding: '26px 0',
-        borderTop: '3px solid rgba(26,26,26,.16)',
-        fontSize: 42
+        flexDirection: 'column',
+        width: '50%',
+        padding: '22px 28px 24px',
+        background: bad ? 'rgba(26,26,26,.07)' : 'rgba(255,255,255,.6)'
       }}
     >
-      <span>{label}</span>
-      <span style={{ fontWeight: 900 }}>{value}</span>
+      <div style={{ display: 'flex', alignItems: 'center', fontSize: 27, opacity: 0.7 }}>
+        <span style={{ marginRight: 10, fontSize: 20, color: bad ? '#D64545' : '#1F9D5C' }}>{bad ? '▼' : '▲'}</span>
+        {stat.label}
+      </div>
+      <div style={{ display: 'flex', marginTop: 4, fontSize: 50, fontWeight: 900, letterSpacing: -1 }}>{stat.value}</div>
+      <div style={{ display: 'flex', marginTop: 2, fontSize: 28, opacity: 0.7 }}>{stat.detail || ' '}</div>
     </div>
   );
 }
 
 function PersonalPanel({ story, player }: { story: Story; player: Player }) {
-  const me = story.perPlayer[player];
   const title = story.titles[player];
+  const stats = cardStats(story, player);
+  const color = CHIPS[player].color;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
-      <div style={{ display: 'flex', alignItems: 'center', fontSize: 52, fontWeight: 900 }}>
-        <CardChip player={player} size={110} />
-        <span style={{ marginLeft: 26 }}>{getPlayerDisplayName(player)}</span>
+    <div
+      style={{
+        display: 'flex',
+        width: '100%',
+        padding: 14,
+        borderRadius: 56,
+        background: color,
+        boxShadow: '0 0 0 4px rgba(255,255,255,.35)'
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          width: '100%',
+          overflow: 'hidden',
+          borderRadius: 44,
+          background: `linear-gradient(140deg, #FBE3E1 0%, ${PAPER} 28%, #E4F3E6 58%, #DDEBFA 82%, #F6E4F4 100%)`,
+          color: INK
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', padding: '34px 44px 30px', background: color, color: '#FFFFFF' }}>
+          <div style={{ display: 'flex', padding: 6, borderRadius: 60, background: '#FFFFFF' }}>
+            <CardChip player={player} size={84} />
+          </div>
+          <span style={{ marginLeft: 22, fontSize: 48, fontWeight: 900 }}>{getPlayerDisplayName(player)}</span>
+          <span style={{ marginLeft: 'auto', fontSize: 28, fontWeight: 900, letterSpacing: 5 }}>{`SEQUENCE ${story.year}`}</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '34px 44px 0' }}>
+          <div style={{ display: 'flex', fontSize: 104, fontWeight: 900, letterSpacing: -4 }}>{title.name}</div>
+          <div style={{ display: 'flex', marginTop: 6, fontSize: 36, opacity: 0.75 }}>{title.reason}</div>
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            margin: '30px 40px 0',
+            padding: '24px 36px',
+            borderRadius: 30,
+            background: INK,
+            color: PAPER
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: 104, fontWeight: 900, lineHeight: 1, letterSpacing: -3 }}>{stats.winrate}</span>
+            <span style={{ marginTop: 6, fontSize: 26, opacity: 0.6 }}>승률</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', marginLeft: 'auto', fontSize: 30 }}>
+            <span style={{ color: GOLD, fontSize: 40, fontWeight: 900 }}>{`최종 ${stats.rank}`}</span>
+            <span style={{ opacity: 0.85 }}>{stats.record}</span>
+            <span style={{ opacity: 0.85 }}>{stats.versus}</span>
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', padding: '24px 40px 40px' }}>
+          {stats.pairs.map(([good, bad]) => (
+            <div
+              key={good.label}
+              style={{
+                display: 'flex',
+                marginTop: 16,
+                overflow: 'hidden',
+                borderRadius: 26,
+                border: '2px solid rgba(26,26,26,.12)'
+              }}
+            >
+              <Stat stat={good} bad={false} />
+              <Stat stat={bad} bad />
+            </div>
+          ))}
+        </div>
       </div>
-      <div style={{ display: 'flex', marginTop: 36, fontSize: 128, fontWeight: 900, letterSpacing: -5 }}>
-        {title.name}
-      </div>
-      <div style={{ display: 'flex', margin: '16px 0 44px', fontSize: 40 }}>{title.reason}</div>
-      <Row label="승률" value={`${me.winrate.toFixed(1)}%`} />
-      {me.partner && (
-        <Row
-          label="최고의 파트너"
-          value={`${getPlayerDisplayName(me.partner.player)} ${Math.round(me.partner.winrate)}%`}
-        />
-      )}
-      <Row label="최장 연승" value={`${me.winStreak}연승`} />
-      {me.loseRun.length > 0 && <Row label="최장 연패" value={`${me.loseRun.length}연패`} />}
     </div>
   );
 }
@@ -136,33 +195,44 @@ export async function GET(request: Request) {
             justifyContent: 'space-between',
             width: '100%',
             height: '100%',
-            padding: '110px 80px 100px',
+            padding: player ? '90px 64px 80px' : '110px 80px 100px',
             background: FELT,
             color: '#F7F3EA',
             fontFamily: 'Pretendard',
             fontWeight: 600
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', fontSize: 46, color: DIM }}>시퀀스 2026</div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', fontWeight: 900 }}>
-              <span style={{ fontSize: 400, lineHeight: 1, letterSpacing: -20 }}>{String(games)}</span>
-              <span style={{ margin: '0 0 48px 28px', fontSize: 100 }}>판</span>
+          {player ? (
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', fontSize: 44 }}>
+              <span style={{ color: DIM }}>시퀀스 2026</span>
+              <span style={{ fontWeight: 900 }}>{`${games}판 · ${meetings}번 모임`}</span>
             </div>
-            <div style={{ display: 'flex', fontSize: 46 }}>{`${meetings}번 모여서 다섯이 함께`}</div>
-          </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', fontSize: 46, color: DIM }}>시퀀스 2026</div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', fontWeight: 900 }}>
+                <span style={{ fontSize: 400, lineHeight: 1, letterSpacing: -20 }}>{String(games)}</span>
+                <span style={{ margin: '0 0 48px 28px', fontSize: 100 }}>판</span>
+              </div>
+              <div style={{ display: 'flex', fontSize: 46 }}>{`${meetings}번 모여서 다섯이 함께`}</div>
+            </div>
+          )}
 
-          <div
-            style={{
-              display: 'flex',
-              padding: '60px 56px 34px',
-              borderRadius: 44,
-              background: PAPER,
-              color: INK
-            }}
-          >
-            {player ? <PersonalPanel story={story} player={player} /> : <StandingsPanel story={story} />}
-          </div>
+          {player ? (
+            <PersonalPanel story={story} player={player} />
+          ) : (
+            <div
+              style={{
+                display: 'flex',
+                padding: '60px 56px 34px',
+                borderRadius: 44,
+                background: PAPER,
+                color: INK
+              }}
+            >
+              <StandingsPanel story={story} />
+            </div>
+          )}
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>

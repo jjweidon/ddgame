@@ -17,7 +17,7 @@ import { buildStreaks, describeRun, longestRun } from './streaks';
 import { buildThrone, buildTimeline, dailyLeaders } from './throne';
 import { buildTitles } from './titles';
 import {
-  DayChange,
+  DayResult,
   Meeting,
   NumberedGame,
   Player,
@@ -114,6 +114,10 @@ function buildRivalry(games: NumberedGame[]): Rivalry | null {
   };
 }
 
+/** 후보가 하나뿐이면 최고와 최악이 같은 사람이 되므로 비워 둔다 */
+const againstOthers = <T>(rates: T[], score: (rate: T) => number): T | null =>
+  rates.length < 2 ? null : maxBy(rates, score);
+
 function buildPlayerSummaries(
   games: NumberedGame[],
   source: ReturnType<typeof sortPenalties>,
@@ -134,7 +138,9 @@ function buildPlayerSummaries(
       rank: finalOrder.indexOf(player) + 1,
       played,
       partner: maxBy(against(isTeammate), (rate) => rate.winrate),
+      worstPartner: againstOthers(against(isTeammate), (rate) => -rate.winrate),
       nemesis: maxBy(against(isOpponent), (rate) => -rate.winrate),
+      prey: againstOthers(against(isOpponent), (rate) => rate.winrate),
       winStreak: longestRun(games, player, true).length,
       winRun: describeRun(longestRun(games, player, true)),
       loseRun: describeRun(longestRun(games, player, false))
@@ -142,23 +148,42 @@ function buildPlayerSummaries(
   });
 }
 
-/** 그 사람이 출전한 날마다 누적 승률(패널티 포함)이 하루 동안 얼마나 움직였는지 */
-function dayChanges(games: NumberedGame[], timeline: TimelineEntry[], player: Player): DayChange[] {
-  const mine = games.filter((game) => hasPlayer(game, player));
-  const changes: DayChange[] = [];
-  let before: number | null = null;
-  let playedBefore = 0;
-  for (const [date, dayGames] of groupBy(mine, (game) => koreaDate(game.at))) {
-    const after = timeline[dayGames[dayGames.length - 1].no - 1].rates[player];
-    // 표본이 적은 연초에는 하루에도 승률이 크게 출렁여서 20판 이상 쌓인 뒤부터 본다
-    if (before !== null && playedBefore >= MIN_SAMPLE) {
-      changes.push({ date, change: Math.round((after - before) * 10) / 10, ...rateOf(dayGames, player) });
-    }
-    before = after;
-    playedBefore += dayGames.length;
+const MIN_DAY_GAMES = 5;
+
+/**
+ * 그 사람이 5판 이상 한 날마다 하루 성적을 매긴다.
+ * 누적 승률 변화만 보면 판 수가 적은 연초가 늘 뽑혀서,
+ * 순승수(승−패)를 바탕으로 순위가 한 칸 오를 때마다 2점을 더한다. 동점이면 승률 변화로 가린다.
+ */
+function dayResults(games: NumberedGame[], timeline: TimelineEntry[], player: Player) {
+  const results: Array<DayResult & { score: number }> = [];
+  for (const [date, dayGames] of groupBy(games, (game) => koreaDate(game.at))) {
+    const mine = dayGames.filter((game) => hasPlayer(game, player));
+    if (mine.length < MIN_DAY_GAMES) continue;
+    const firstNo = dayGames[0].no;
+    const lastNo = dayGames[dayGames.length - 1].no;
+    const before = timeline[firstNo - 2];
+    const after = timeline[lastNo - 1];
+    const rankFrom = before?.ranks?.[player] ?? null;
+    const rankTo = after.ranks?.[player] ?? null;
+    const change = before ? Math.round((after.rates[player] - before.rates[player]) * 10) / 10 : 0;
+    const rate = rateOf(mine, player);
+    const net = rate.wins * 2 - rate.total;
+    const rankGain = rankFrom !== null && rankTo !== null ? rankFrom - rankTo : 0;
+    results.push({ date, ...rate, rankFrom, rankTo, change, score: net + rankGain * 2 + change / 100 });
   }
-  return changes;
+  return results;
 }
+
+const pickDay = (days: Array<DayResult & { score: number }>, sign: 1 | -1): DayResult | null => {
+  const best = maxBy(
+    days.filter((day) => day.score * sign > 0),
+    (day) => day.score * sign
+  );
+  if (!best) return null;
+  const { score: _score, ...day } = best;
+  return day;
+};
 
 /** 한 해의 경기와 패널티, 비교할 지난해 기록으로 Recap 장면 데이터를 만든다 */
 export function buildStory(year: number, current: YearSource, previous: YearSource): Story | null {
@@ -183,14 +208,8 @@ export function buildStory(year: number, current: YearSource, previous: YearSour
       ...summaries[player],
       prev: total > 0 ? { wins, total, winrate, rank } : null,
       leadDays: leaders.filter((leader) => leader === player).length,
-      bestDay: maxBy(
-        dayChanges(games, timeline, player).filter((day) => day.change > 0),
-        (day) => day.change
-      ),
-      worstDay: maxBy(
-        dayChanges(games, timeline, player).filter((day) => day.change < 0),
-        (day) => -day.change
-      )
+      bestDay: pickDay(dayResults(games, timeline, player), 1),
+      worstDay: pickDay(dayResults(games, timeline, player), -1)
     };
   });
 

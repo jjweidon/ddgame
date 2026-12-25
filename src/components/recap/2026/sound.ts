@@ -1,11 +1,42 @@
 // 음원 파일 없이 Web Audio로 합성하는 효과음과 배경음
 const MUTE_KEY = 'recap2026:muted';
-const CHORDS = [
-  [110, 164.81, 220],
-  [98, 146.83, 196],
-  [87.31, 130.81, 174.61],
-  [98, 146.83, 220]
+
+// 배경음: 전통 캐롤 'Deck the Halls'(저작권 만료)를 오르골 음색으로 연주한다
+const BEAT = 60 / 126;
+const BAR = BEAT * 4;
+/** [미디 음높이, 박자] */
+type Note = [number, number];
+interface Bar {
+  melody: Note[];
+  /** 반 마디마다 바뀌는 화음 */
+  chords: [number[], number[]];
+}
+const C = [48, 64, 67];
+const F = [53, 65, 69];
+const G = [43, 62, 67];
+const D = [50, 66, 69];
+
+const VERSE: Bar[] = [
+  { melody: [[79, 1.5], [77, 0.5], [76, 1], [74, 1]], chords: [C, C] },
+  { melody: [[72, 1], [74, 1], [76, 1], [72, 1]], chords: [C, C] },
+  { melody: [[74, 0.5], [76, 0.5], [77, 0.5], [74, 0.5], [76, 1.5], [74, 0.5]], chords: [G, C] },
+  { melody: [[72, 1], [71, 1], [72, 2]], chords: [G, C] }
 ];
+const BRIDGE: Bar[] = [
+  { melody: [[74, 1.5], [76, 0.5], [77, 1], [74, 1]], chords: [G, G] },
+  { melody: [[76, 1.5], [77, 0.5], [79, 1], [74, 1]], chords: [C, G] },
+  { melody: [[76, 0.5], [78, 0.5], [79, 1], [81, 0.5], [83, 0.5], [84, 1]], chords: [C, G] },
+  { melody: [[83, 1], [81, 1], [79, 2]], chords: [D, G] }
+];
+const ENDING: Bar[] = [
+  VERSE[0],
+  VERSE[1],
+  { melody: [[81, 0.5], [81, 0.5], [81, 0.5], [81, 0.5], [79, 1.5], [77, 0.5]], chords: [F, C] },
+  { melody: [[76, 1], [74, 1], [72, 2]], chords: [G, C] }
+];
+const CAROL = [...VERSE, ...VERSE, ...BRIDGE, ...ENDING];
+
+const frequencyOf = (note: number) => 440 * 2 ** ((note - 69) / 12);
 
 class RecapSound {
   private context: AudioContext | null = null;
@@ -116,32 +147,71 @@ class RecapSound {
     );
   }
 
+  /** 오르골처럼 또렷하게 울리고 사라지는 음 */
+  private pluck(output: AudioNode, note: number, at: number, duration: number, volume: number) {
+    const context = this.context!;
+    for (const [ratio, level, length] of [[1, 1, duration], [2, 0.35, duration * 0.6], [4, 0.12, duration * 0.3]]) {
+      const oscillator = context.createOscillator();
+      oscillator.frequency.value = frequencyOf(note) * ratio;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(volume * level, at + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      oscillator.connect(gain).connect(output);
+      oscillator.start(at);
+      oscillator.stop(at + length + 0.02);
+    }
+  }
+
+  private sleighBell(output: AudioNode, at: number, volume: number) {
+    const context = this.context!;
+    const source = context.createBufferSource();
+    source.buffer = this.noise;
+    const filter = context.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 7000;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(volume, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+    source.connect(filter).connect(gain).connect(output);
+    source.start(at, Math.random() * 0.5, 0.1);
+  }
+
+  private playBar(output: AudioNode, bar: Bar, start: number) {
+    let beat = 0;
+    for (const [note, length] of bar.melody) {
+      this.pluck(output, note, start + beat * BEAT, 0.5 + length * 0.45, 0.085);
+      beat += length;
+    }
+    bar.chords.forEach(([bass, ...upper], half) => {
+      const at = start + half * 2 * BEAT;
+      this.pluck(output, bass, at, 0.7, 0.07);
+      for (const note of upper) this.pluck(output, note, at + BEAT, 0.45, 0.026);
+    });
+    for (let eighth = 0; eighth < 8; eighth += 1) {
+      this.sleighBell(output, start + (eighth * BEAT) / 2, eighth % 2 === 0 ? 0.03 : 0.013);
+    }
+  }
+
   startAmbient() {
     this.wantsAmbient = true;
     const { context, master } = this;
     if (!context || !master || this.ambient) return;
     const gain = context.createGain();
-    gain.gain.value = 1;
     gain.connect(master);
-    let step = 0;
-    const play = () => {
-      const now = context.currentTime;
-      for (const frequency of CHORDS[step % CHORDS.length]) {
-        const oscillator = context.createOscillator();
-        oscillator.type = 'sine';
-        oscillator.frequency.value = frequency;
-        const envelope = context.createGain();
-        envelope.gain.setValueAtTime(0, now);
-        envelope.gain.linearRampToValueAtTime(0.035, now + 1.2);
-        envelope.gain.linearRampToValueAtTime(0, now + 4.6);
-        oscillator.connect(envelope).connect(gain);
-        oscillator.start(now);
-        oscillator.stop(now + 4.7);
+    let bar = 0;
+    let nextAt = context.currentTime + 0.35;
+    // 타이머가 밀려도 박자가 흔들리지 않게 한 마디 앞서 예약한다
+    const schedule = () => {
+      if (nextAt < context.currentTime) nextAt = context.currentTime + 0.1;
+      while (nextAt < context.currentTime + BAR) {
+        this.playBar(gain, CAROL[bar % CAROL.length], nextAt);
+        nextAt += BAR;
+        bar += 1;
       }
-      step += 1;
     };
-    play();
-    this.ambient = { gain, timer: window.setInterval(play, 4000) };
+    schedule();
+    this.ambient = { gain, timer: window.setInterval(schedule, 400) };
   }
 
   stopAmbient() {

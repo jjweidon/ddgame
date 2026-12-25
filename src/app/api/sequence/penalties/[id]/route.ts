@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Penalty from '@/models/Penalty';
+import { requireMember } from '@/server/auth';
 import mongoose from 'mongoose';
 
 // DELETE: 특정 패널티 데이터 삭제
@@ -10,6 +11,8 @@ export async function DELETE(
 ) {
   try {
     await dbConnect();
+    const auth = await requireMember();
+    if ('response' in auth) return auth.response;
     
     const { id } = await params;
     

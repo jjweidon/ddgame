@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { useAuth } from '@/components/AuthProvider';
 import Link from 'next/link';
 import GameHistoryList from '@/components/GameHistoryList';
 import GameDashboardBannerCarousel from '@/components/GameDashboardBannerCarousel';
@@ -22,6 +23,7 @@ const getValidTeamName = (team?: string[]): string => {
 };
 
 export default function HistoryPage() {
+  const { fetchWithLogin } = useAuth();
   const [games, setGames] = useState<IGame[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +108,7 @@ export default function HistoryPage() {
     try {
       // 선택된 각 게임 ID에 대해 삭제 API 호출
       const deletePromises = selectedGames.map(async (id) => {
-        const response = await fetch(`/api/sequence/games/${id}`, {
+        const response = await fetchWithLogin(`/api/sequence/games/${id}`, {
           method: 'DELETE',
         });
         const data = await response.json();

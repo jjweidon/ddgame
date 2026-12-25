@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Icon from '@/components/Icon';
-import LoginModal from '@/components/LoginModal';
+import { useAuth } from '@/components/AuthProvider';
 import AlbumFormModal from '@/components/album/AlbumFormModal';
 import PhotoViewer from '@/components/album/PhotoViewer';
 import { useUploadQueue } from '@/components/album/useUploadQueue';
-import { Album, api, formatAlbumDate, Photo, useMemberAuth } from '@/components/album/shared';
+import { Album, api, formatAlbumDate, Photo } from '@/components/album/shared';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 
 const sortKey = (photo: Photo) => photo.takenAt ?? photo.createdAt;
@@ -23,7 +23,7 @@ const mergePhotos = (current: Photo[], incoming: Photo[]) => {
 export default function AlbumDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { auth, me, refresh, loginOpen, setLoginOpen } = useMemberAuth();
+  const { auth, me, openLogin } = useAuth();
   const [album, setAlbum] = useState<Album | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -121,7 +121,7 @@ export default function AlbumDetailPage() {
             <span className="text-muted">사진첩은 로그인해야 볼 수 있어요.</span>
             <button
               type="button"
-              onClick={() => setLoginOpen(true)}
+              onClick={openLogin}
               className="px-3 py-1.5 rounded-md bg-accent-gradient text-white font-semibold"
             >
               로그인
@@ -273,17 +273,6 @@ export default function AlbumDetailPage() {
             setAlbum(saved);
             setEditOpen(false);
           }}
-        />
-      )}
-      {loginOpen && auth && (
-        <LoginModal
-          players={auth.players}
-          onClose={() => setLoginOpen(false)}
-          onLoggedIn={() => {
-            setLoginOpen(false);
-            refresh();
-          }}
-          onReset={refresh}
         />
       )}
     </main>

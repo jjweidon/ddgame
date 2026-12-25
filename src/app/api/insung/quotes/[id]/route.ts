@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import InsungQuote from '@/models/InsungQuote';
-import { getSessionPlayer, isAdminPassword, jsonError } from '@/server/insung/auth';
+import { getSessionPlayer, isAdminPassword, jsonError } from '@/server/auth';
 import { deleteQuote, isDuplicateKeyError, parseQuoteFields } from '@/server/insung/quotes';
 import { enforceWriteRateLimit } from '@/server/insung/rateLimit';
 

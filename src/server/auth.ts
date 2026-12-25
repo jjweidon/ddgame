@@ -4,7 +4,8 @@ import { NextResponse } from 'next/server';
 import InsungUser from '@/models/InsungUser';
 import { VALID_PLAYERS, PlayerCode } from '@/models/Game';
 
-export const INSUNG_SESSION_COOKIE = 'insung_session';
+// 인성질 랭킹에서 시작한 로그인이라 쿠키·환경변수·컬렉션 이름에 insung이 남아 있다 (바꾸면 기존 로그인과 PIN이 풀림)
+export const SESSION_COOKIE = 'insung_session';
 const SESSION_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
 const SESSION_SECRET_ENV = 'INSUNG_SESSION_SECRET';
 const ADMIN_PASSWORD_ENV = 'RECORD_SUBMISSION_OVERRIDE_PASSWORD';
@@ -60,7 +61,7 @@ export function setSessionCookie(response: NextResponse, player: PlayerCode, pin
     exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS
   };
   const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  response.cookies.set(INSUNG_SESSION_COOKIE, `${data}.${sign(data)}`, {
+  response.cookies.set(SESSION_COOKIE, `${data}.${sign(data)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -70,7 +71,7 @@ export function setSessionCookie(response: NextResponse, player: PlayerCode, pin
 }
 
 export function clearSessionCookie(response: NextResponse) {
-  response.cookies.set(INSUNG_SESSION_COOKIE, '', { path: '/', maxAge: 0 });
+  response.cookies.set(SESSION_COOKIE, '', { path: '/', maxAge: 0 });
 }
 
 const parseSessionToken = (token: string): SessionPayload | null => {
@@ -88,7 +89,7 @@ const parseSessionToken = (token: string): SessionPayload | null => {
 
 /** 쿠키 서명·만료·pinVersion까지 확인한 현재 사용자. DB 연결 후 호출할 것. */
 export async function getSessionPlayer(): Promise<PlayerCode | null> {
-  const token = (await cookies()).get(INSUNG_SESSION_COOKIE)?.value;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const payload = parseSessionToken(token);
   if (!payload) return null;
@@ -96,6 +97,13 @@ export async function getSessionPlayer(): Promise<PlayerCode | null> {
   const user = await InsungUser.findOne({ player: payload.p }).select({ pinHash: 1, pinVersion: 1 });
   if (!user?.pinHash || user.pinVersion !== payload.v) return null;
   return payload.p;
+}
+
+/** 로그인한 사용자만 통과. 아니면 401 응답을 돌려준다. DB 연결 후 호출할 것. */
+export async function requireMember(): Promise<{ me: PlayerCode } | { response: Response }> {
+  const me = await getSessionPlayer();
+  if (!me) return { response: jsonError('로그인이 필요합니다.', 401, { requiresLogin: true }) };
+  return { me };
 }
 
 // === 관리자 비밀번호 ===

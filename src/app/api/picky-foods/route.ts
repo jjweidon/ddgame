@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import PickyFood from '@/models/PickyFood';
+import { requireMember } from '@/server/auth';
 import {
   PICKY_FOOD_NAME_MAX,
   PICKY_FOOD_NOTE_MAX,
@@ -53,6 +54,8 @@ export async function POST(request: Request) {
     }
 
     await dbConnect();
+    const auth = await requireMember();
+    if ('response' in auth) return auth.response;
     const normalizedName = normalizeFoodName(name);
     const existing = await PickyFood.findOne({ eater, normalizedName }).select({ name: 1 });
     if (existing) {
@@ -69,7 +72,8 @@ export async function POST(request: Request) {
       eater,
       name,
       normalizedName,
-      note: note || undefined
+      note: note || undefined,
+      createdBy: auth.me
     });
 
     return NextResponse.json({ success: true, data: created }, { status: 201 });

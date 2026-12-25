@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Game, { IGame, VALID_PLAYERS } from '@/models/Game';
 import { getCatanPointsByContext, validateCatanCompetitionRankEntries } from '@/utils/catanCompetition';
+import { requireMember } from '@/server/auth';
 import { enforceRecordSubmissionLock } from '@/server/recordSubmissionGuard';
 
 type PlayerSummary = {
@@ -147,6 +148,8 @@ export async function POST(request: Request) {
     }
 
     await dbConnect();
+    const auth = await requireMember();
+    if ('response' in auth) return auth.response;
     const lockCheck = await enforceRecordSubmissionLock(overridePassword);
     if (!lockCheck.ok) return lockCheck.response;
 
@@ -154,7 +157,8 @@ export async function POST(request: Request) {
       gameType: 'catan',
       catanResult: {
         rankEntries
-      }
+      },
+      createdBy: auth.me
     });
 
     return NextResponse.json({ success: true, data: created }, { status: 201 });

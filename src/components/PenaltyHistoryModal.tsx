@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '@/components/AuthProvider';
 import { IPenalty } from '@/models/Penalty';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 import Icon from '@/components/Icon';
@@ -16,6 +17,7 @@ const PenaltyHistoryModal: React.FC<PenaltyHistoryModalProps> = ({
   onClose,
   year,
 }) => {
+  const { fetchWithLogin } = useAuth();
   const [penalties, setPenalties] = useState<IPenalty[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +91,7 @@ const PenaltyHistoryModal: React.FC<PenaltyHistoryModalProps> = ({
     
     try {
       const deletePromises = selectedPenalties.map(async (id) => {
-        const response = await fetch(`/api/sequence/penalties/${id}`, {
+        const response = await fetchWithLogin(`/api/sequence/penalties/${id}`, {
           method: 'DELETE',
         });
         const data = await response.json();

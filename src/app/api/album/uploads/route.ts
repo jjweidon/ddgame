@@ -3,9 +3,9 @@ import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import Album from '@/models/Album';
 import Photo from '@/models/Photo';
-import { jsonError } from '@/server/insung/auth';
+import { jsonError, requireMember } from '@/server/auth';
 import { enforceWriteRateLimit } from '@/server/insung/rateLimit';
-import { isObjectId, requireMember } from '@/server/album/common';
+import { isObjectId } from '@/server/album/common';
 import { photoKey, signUpload } from '@/server/album/storage';
 import { ALBUM_DAILY_PHOTO_LIMIT, ALBUM_MAX_FILES_PER_BATCH } from '@/constants/album';
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import InsungUser from '@/models/InsungUser';
 import { VALID_PLAYERS } from '@/models/Game';
-import { getSessionPlayer, jsonError } from '@/server/insung/auth';
+import { getSessionPlayer, jsonError } from '@/server/auth';
 
 export const dynamic = 'force-dynamic';
 

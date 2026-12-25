@@ -4,7 +4,7 @@ import InsungVote from '@/models/InsungVote';
 import { PlayerCode } from '@/models/Game';
 import { INSUNG_POINT_MAX, INSUNG_POINT_MIN } from '@/constants/insungPoints';
 import { getKstMonth, getPointBudget, PointBudget } from '@/server/insung/budget';
-import { isValidPlayer } from '@/server/insung/auth';
+import { isValidPlayer } from '@/server/auth';
 
 export const MAX_CONTENT_LENGTH = 500;
 export const MAX_CONTEXT_LENGTH = 100;

@@ -21,6 +21,8 @@ export interface IGame {
   winningTeam?: string[]; // sequence 전용
   losingTeam?: string[];  // sequence 전용
   catanResult?: ICatanResult; // catan 전용
+  createdBy?: PlayerCode; // 기록한 사람 (로그인 도입 전 기록에는 없음)
+  updatedBy?: PlayerCode; // 마지막으로 수정한 사람
   createdAt: Date;        // 생성 날짜
 }
 
@@ -59,6 +61,8 @@ const GameSchema = new Schema<IGame>({
       players: [{ type: String, required: true }]
     }]
   },
+  createdBy: { type: String, enum: VALID_PLAYERS },
+  updatedBy: { type: String, enum: VALID_PLAYERS },
   createdAt: { 
     type: Date, 
     default: Date.now 

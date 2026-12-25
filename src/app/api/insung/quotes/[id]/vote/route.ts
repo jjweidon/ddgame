@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import InsungQuote, { IInsungQuote } from '@/models/InsungQuote';
 import { PlayerCode } from '@/models/Game';
-import { getSessionPlayer, jsonError } from '@/server/insung/auth';
+import { getSessionPlayer, jsonError } from '@/server/auth';
 import {
   castVote,
   InsungVoteError,

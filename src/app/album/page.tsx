@@ -4,14 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/Icon';
-import LoginModal from '@/components/LoginModal';
+import { useAuth } from '@/components/AuthProvider';
 import AlbumFormModal from '@/components/album/AlbumFormModal';
-import { Album, api, formatAlbumDate, useMemberAuth } from '@/components/album/shared';
+import { Album, api, formatAlbumDate } from '@/components/album/shared';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 
 export default function AlbumListPage() {
   const router = useRouter();
-  const { auth, me, refresh, logout, loginOpen, setLoginOpen } = useMemberAuth();
+  const { auth, me, openLogin, logout } = useAuth();
   const [albums, setAlbums] = useState<Album[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -64,7 +64,7 @@ export default function AlbumListPage() {
               {auth && (
                 <button
                   type="button"
-                  onClick={() => setLoginOpen(true)}
+                  onClick={openLogin}
                   className="px-3 py-1.5 rounded-md bg-accent-gradient text-white font-semibold"
                 >
                   로그인
@@ -133,17 +133,6 @@ export default function AlbumListPage() {
         )}
       </div>
 
-      {loginOpen && auth && (
-        <LoginModal
-          players={auth.players}
-          onClose={() => setLoginOpen(false)}
-          onLoggedIn={() => {
-            setLoginOpen(false);
-            refresh();
-          }}
-          onReset={refresh}
-        />
-      )}
       {createOpen && (
         <AlbumFormModal
           onClose={() => setCreateOpen(false)}

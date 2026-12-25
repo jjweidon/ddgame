@@ -9,6 +9,7 @@ export interface IPickyFood {
   name: string;
   normalizedName: string;     // 공백 제거 + 소문자 (대상자별 중복 방지용)
   note?: string;              // 메모
+  createdBy?: PlayerCode; // 기록한 사람 (로그인 도입 전 기록에는 없음)
   createdAt: Date;
 }
 
@@ -17,6 +18,7 @@ const PickyFoodSchema = new Schema<IPickyFood>({
   name: { type: String, required: true, maxlength: PICKY_FOOD_NAME_MAX },
   normalizedName: { type: String, required: true },
   note: { type: String, maxlength: PICKY_FOOD_NOTE_MAX },
+  createdBy: { type: String, enum: VALID_PLAYERS },
   createdAt: { type: Date, default: Date.now }
 });
 

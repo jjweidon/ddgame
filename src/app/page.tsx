@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import HomeLoginBar from '@/components/HomeLoginBar';
+
 const games = [
   {
     id: 'sequence',
@@ -47,6 +49,8 @@ export default function Home() {
           </h1>
           <p className="text-muted text-sm">게임을 선택해 승률 기록 페이지로 이동하세요</p>
         </div>
+
+        <HomeLoginBar />
 
         <div className="space-y-4">
           {games.map((game) =>

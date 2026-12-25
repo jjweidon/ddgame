@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Album, { IAlbum } from '@/models/Album';
 import Photo, { IPhoto } from '@/models/Photo';
-import { jsonError } from '@/server/insung/auth';
-import { isObjectId, requireMember, serializePhoto } from '@/server/album/common';
+import { jsonError, requireMember } from '@/server/auth';
+import { isObjectId, serializePhoto } from '@/server/album/common';
 import { ALBUM_PHOTO_PAGE_SIZE } from '@/constants/album';
 
 export const dynamic = 'force-dynamic';

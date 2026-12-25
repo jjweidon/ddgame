@@ -1,7 +1,4 @@
-'use client';
-
-import { useCallback, useEffect, useState } from 'react';
-import type { AuthStatus, PlayerCode } from '@/components/LoginModal';
+import type { PlayerCode } from '@/components/LoginModal';
 
 export type Album = {
   _id: string;
@@ -47,26 +44,3 @@ export const formatDateTime = (value: string) => {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-
-/** 사이트 공통 PIN 세션 상태 */
-export function useMemberAuth() {
-  const [auth, setAuth] = useState<AuthStatus | null>(null);
-  const [loginOpen, setLoginOpen] = useState(false);
-
-  const refresh = useCallback(async () => {
-    const result = await api<AuthStatus>('/api/insung/auth/status');
-    if (result.ok && result.data) setAuth(result.data);
-    return result.data ?? null;
-  }, []);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  const logout = async () => {
-    await api('/api/insung/auth/logout', { method: 'POST' });
-    await refresh();
-  };
-
-  return { auth, me: auth?.me ?? null, refresh, logout, loginOpen, setLoginOpen };
-}

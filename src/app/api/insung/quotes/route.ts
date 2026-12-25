@@ -3,7 +3,7 @@ import dbConnect from '@/lib/mongodb';
 import InsungQuote, { IInsungQuote } from '@/models/InsungQuote';
 import InsungVote from '@/models/InsungVote';
 import { PlayerCode } from '@/models/Game';
-import { getSessionPlayer, isValidPlayer, jsonError } from '@/server/insung/auth';
+import { getSessionPlayer, isValidPlayer, jsonError } from '@/server/auth';
 import { INSUNG_POINT_MAX, INSUNG_POINT_MIN } from '@/constants/insungPoints';
 import { getPointBudget } from '@/server/insung/budget';
 import { enforceWriteRateLimit } from '@/server/insung/rateLimit';

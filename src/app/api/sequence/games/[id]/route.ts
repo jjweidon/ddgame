@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Game from '@/models/Game';
+import { requireMember } from '@/server/auth';
 import mongoose from 'mongoose';
 
 export async function DELETE(
@@ -9,6 +10,8 @@ export async function DELETE(
 ) {
   try {
     await dbConnect();
+    const auth = await requireMember();
+    if ('response' in auth) return auth.response;
     
     const { id } = await params;
     

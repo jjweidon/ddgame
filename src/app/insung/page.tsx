@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 import Icon from '@/components/Icon';
-import LoginModal from '@/components/LoginModal';
+import { useAuth } from '@/components/AuthProvider';
 import { INSUNG_POINT_MAX, INSUNG_POINT_MIN } from '@/constants/insungPoints';
 
 type PlayerCode = '잡' | '큐' | '지' | '머' | '웅';
@@ -36,7 +36,6 @@ type QuoteEditFields = { content: string; author: PlayerCode; context: string; s
 type PointBudget = { month: string; granted: number; carriedOver: number; spent: number; remaining: number };
 
 type LeaderboardRow = { player: PlayerCode; score: number; quoteCount: number; rank: number };
-type AuthStatus = { me: PlayerCode | null; players: Array<{ player: PlayerCode; hasPin: boolean }> };
 
 type Tab = 'ranking' | 'top' | 'latest' | 'voted';
 type FeedSort = 'latest' | 'top';
@@ -58,8 +57,7 @@ async function api<T = unknown>(url: string, init?: RequestInit): Promise<{ ok: 
 }
 
 export default function InsungPage() {
-  const [auth, setAuth] = useState<AuthStatus | null>(null);
-  const [loginOpen, setLoginOpen] = useState(false);
+  const { me, openLogin, logout } = useAuth();
 
   const [tab, setTab] = useState<Tab>('ranking');
   const [authorFilter, setAuthorFilter] = useState<PlayerCode | null>(null);
@@ -83,16 +81,10 @@ export default function InsungPage() {
 
   const [message, setMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
-  const me = auth?.me ?? null;
   const historyVoter = historyPick ?? me;
 
   const showError = (text?: string) => setMessage({ type: 'error', text: text || '오류가 발생했습니다.' });
   const showSuccess = (text: string) => setMessage({ type: 'success', text });
-
-  const fetchAuth = useCallback(async () => {
-    const result = await api<AuthStatus>('/api/insung/auth/status');
-    if (result.ok && result.data) setAuth(result.data);
-  }, []);
 
   const fetchBudget = useCallback(async () => {
     const result = await api<PointBudget | null>('/api/insung/budget');
@@ -152,10 +144,13 @@ export default function InsungPage() {
   }, [fetchLeaderboard, fetchBudget, fetchQuotes, tab, authorFilter]);
 
   useEffect(() => {
-    fetchAuth();
     fetchLeaderboard();
+  }, [fetchLeaderboard]);
+
+  // 로그인·로그아웃하면 내 포인트를 다시 부름 (로그아웃 상태면 null)
+  useEffect(() => {
     fetchBudget();
-  }, [fetchAuth, fetchLeaderboard, fetchBudget]);
+  }, [me, fetchBudget]);
 
   // 로그인·로그아웃하면 내 투표 상태(myPoints)가 바뀌므로 목록을 다시 부름
   useEffect(() => {
@@ -176,7 +171,7 @@ export default function InsungPage() {
 
   const requireLogin = () => {
     if (me) return true;
-    setLoginOpen(true);
+    openLogin();
     return false;
   };
 
@@ -203,7 +198,7 @@ export default function InsungPage() {
     setSubmitting(false);
 
     if (!result.ok || !result.data) {
-      if (result.body?.requiresLogin) setLoginOpen(true);
+      if (result.body?.requiresLogin) openLogin();
       return showError(result.error);
     }
 
@@ -310,18 +305,6 @@ export default function InsungPage() {
     refreshAll();
   };
 
-  const handleLogout = async () => {
-    await api('/api/insung/auth/logout', { method: 'POST' });
-    await fetchAuth();
-    setBudget(null);
-  };
-
-  const handleLoggedIn = async () => {
-    setLoginOpen(false);
-    await fetchAuth();
-    fetchBudget();
-  };
-
   // 사람별 모음·투표 이력은 포인트순이 기본. 투표 이력은 나부터 보여줌
   const selectTab = (next: Tab) => {
     // 투표는 랭킹을 다시 부르지 않으므로 랭킹 탭으로 올 때 갱신
@@ -380,7 +363,7 @@ export default function InsungPage() {
                     {budget.carriedOver > 0 && <span className="text-xs text-muted"> (+{budget.carriedOver} 이월)</span>}
                   </span>
                 )}
-                <button type="button" onClick={handleLogout} className="text-muted hover:text-accent">
+                <button type="button" onClick={logout} className="text-muted hover:text-accent">
                   로그아웃
                 </button>
               </span>
@@ -390,7 +373,7 @@ export default function InsungPage() {
               <span className="text-muted">등록하거나 투표하려면 로그인하세요.</span>
               <button
                 type="button"
-                onClick={() => setLoginOpen(true)}
+                onClick={openLogin}
                 className="px-3 py-1.5 rounded-md bg-accent-gradient text-white font-semibold"
               >
                 로그인
@@ -619,7 +602,7 @@ export default function InsungPage() {
               {showHistory && !historyVoter ? (
                 <p className="text-sm text-muted">
                   볼 사람을 고르거나,{' '}
-                  <button type="button" onClick={() => setLoginOpen(true)} className="text-accent underline">
+                  <button type="button" onClick={openLogin} className="text-accent underline">
                     로그인
                   </button>
                   해서 내 투표를 보세요.
@@ -663,10 +646,6 @@ export default function InsungPage() {
           )}
         </section>
       </div>
-
-      {loginOpen && auth && (
-        <LoginModal players={auth.players} onClose={() => setLoginOpen(false)} onLoggedIn={handleLoggedIn} onReset={fetchAuth} />
-      )}
     </main>
   );
 }

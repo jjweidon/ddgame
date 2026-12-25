@@ -10,9 +10,11 @@ import PenaltyModal from '@/components/PenaltyModal';
 import { useStatsStore } from '@/lib/statsStore';
 import { IGame } from '@/models/Game';
 import { RECORD_SUBMISSION_LOCK_MINUTES } from '@/constants/recordSubmission';
+import { useAuth } from '@/components/AuthProvider';
 import Icon from '@/components/Icon';
 
 export default function SequencePage() {
+  const { fetchWithLogin } = useAuth();
   const [winningTeam, setWinningTeam] = useState<string[]>([]);
   const [losingTeam, setLosingTeam] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export default function SequencePage() {
 
     try {
       const requestRecordSave = async (overridePassword?: string) => {
-        return fetch('/api/sequence/games', {
+        return fetchWithLogin('/api/sequence/games', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -124,7 +126,7 @@ export default function SequencePage() {
     setError(null);
 
     try {
-      const response = await fetch('/api/sequence/penalties', {
+      const response = await fetchWithLogin('/api/sequence/penalties', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '@/components/AuthProvider';
 import Link from 'next/link';
 import StatsList from '@/components/StatsList';
 import GameHistoryList from '@/components/GameHistoryList';
@@ -9,6 +10,7 @@ import { SortField, SortDirection } from '@/components/GameHistoryList';
 import Icon from '@/components/Icon';
 
 export default function HallOfFamePage() {
+  const { fetchWithLogin } = useAuth();
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [stats, setStats] = useState<any>(null);
@@ -136,11 +138,15 @@ export default function HallOfFamePage() {
     
     try {
       // 선택된 각 게임 ID에 대해 삭제 API 호출
-      const deletePromises = selectedGames.map(id => 
-        fetch(`/api/sequence/games/${id}`, {
+      const deletePromises = selectedGames.map(async (id) => {
+        const response = await fetchWithLogin(`/api/sequence/games/${id}`, {
           method: 'DELETE',
-        })
-      );
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || '삭제에 실패했습니다.');
+        }
+      });
       
       await Promise.all(deletePromises);
       
@@ -153,7 +159,7 @@ export default function HallOfFamePage() {
       
     } catch (error: any) {
       console.error('게임 기록 삭제 오류:', error);
-      alert('게임 기록 삭제 중 오류가 발생했습니다.');
+      alert(error.message || '게임 기록 삭제 중 오류가 발생했습니다.');
     } finally {
       setDeleteLoading(false);
     }

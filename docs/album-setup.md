@@ -2,7 +2,7 @@
 
 사진 파일은 Cloudflare R2에 저장하고, 앨범·사진 정보는 기존 MongoDB에 저장한다.
 브라우저가 서명된 URL로 R2와 직접 주고받기 때문에 Vercel 함수는 파일을 다루지 않는다.
-로그인은 인성질 랭킹의 PIN 세션을 같이 쓴다.
+로그인은 사이트 공통 PIN 세션(`/api/auth`)을 쓴다.
 
 ## 1. R2 버킷 만들기
 
@@ -32,7 +32,7 @@
 | `R2_ENDPOINT` | (선택) 로컬 테스트용 S3 호환 서버 주소. 있으면 `R2_ACCOUNT_ID` 대신 사용 |
 | `R2_REGION` | (선택) 기본 `auto` |
 
-`INSUNG_SESSION_SECRET`은 인성질 랭킹과 같은 값을 쓴다.
+`INSUNG_SESSION_SECRET`은 사이트 공통 로그인과 같은 값을 쓴다.
 
 ## 제한
 

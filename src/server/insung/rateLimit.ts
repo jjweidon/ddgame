@@ -1,6 +1,6 @@
 import InsungRateLimit from '@/models/InsungRateLimit';
 import { PlayerCode } from '@/models/Game';
-import { jsonError } from '@/server/insung/auth';
+import { jsonError } from '@/server/auth';
 import { isDuplicateKeyError } from '@/server/insung/quotes';
 import {
   INSUNG_WRITE_LIMIT_PER_WINDOW,

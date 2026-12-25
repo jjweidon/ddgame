@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/components/AuthProvider';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 import {
   getCatanSelectionAllowedRanks,
@@ -65,6 +66,7 @@ type SaveResultModalData = {
 const formatSignedPoints = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 export default function CatanPage() {
+  const { fetchWithLogin } = useAuth();
   const [selectedPlayers, setSelectedPlayers] = useState<PlayerCode[]>([]);
   const [playerRanks, setPlayerRanks] = useState<Record<PlayerCode, number>>({
     잡: 1,
@@ -223,7 +225,7 @@ export default function CatanPage() {
     setLoading(true);
     try {
       const requestRecordSave = async (overridePassword?: string) => {
-        return fetch('/api/catan', {
+        return fetchWithLogin('/api/catan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -327,7 +329,7 @@ export default function CatanPage() {
         setError(competitionCheck.error);
         return;
       }
-      const response = await fetch(`/api/catan/${gameId}`, {
+      const response = await fetchWithLogin(`/api/catan/${gameId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rankEntries })
@@ -347,7 +349,7 @@ export default function CatanPage() {
   const handleDeleteGame = async (gameId: string) => {
     if (!confirm('이 카탄 기록을 삭제하시겠습니까?')) return;
     try {
-      const response = await fetch(`/api/catan/${gameId}`, {
+      const response = await fetchWithLogin(`/api/catan/${gameId}`, {
         method: 'DELETE'
       });
       const data = await response.json();

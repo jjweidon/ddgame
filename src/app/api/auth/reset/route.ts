@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import InsungUser from '@/models/InsungUser';
-import { isAdminPassword, isValidPlayer, jsonError } from '@/server/insung/auth';
+import { isAdminPassword, isValidPlayer, jsonError } from '@/server/auth';
 
 // 관리자 비밀번호로 PIN 리셋 → 본인이 다시 설정
 export async function POST(request: Request) {

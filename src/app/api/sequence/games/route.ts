@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Game, { VALID_PLAYERS } from '@/models/Game';
 import { validateCatanCompetitionRankEntries } from '@/utils/catanCompetition';
+import { requireMember } from '@/server/auth';
 import { enforceRecordSubmissionLock } from '@/server/recordSubmissionGuard';
 
 // GET: 모든 게임 데이터 조회
@@ -94,12 +95,15 @@ export async function POST(request: Request) {
       }
 
       await dbConnect();
+      const auth = await requireMember();
+      if ('response' in auth) return auth.response;
       const lockCheck = await enforceRecordSubmissionLock(overridePassword);
       if (!lockCheck.ok) return lockCheck.response;
 
       const newGame = await Game.create({
         gameType: 'catan',
-        catanResult
+        catanResult,
+        createdBy: auth.me
       });
 
       return NextResponse.json(
@@ -145,13 +149,16 @@ export async function POST(request: Request) {
     }
     
     await dbConnect();
+    const auth = await requireMember();
+    if ('response' in auth) return auth.response;
     const lockCheck = await enforceRecordSubmissionLock(overridePassword);
     if (!lockCheck.ok) return lockCheck.response;
     
     const newGame = await Game.create({
       gameType: 'sequence',
       winningTeam,
-      losingTeam
+      losingTeam,
+      createdBy: auth.me
     });
     
     return NextResponse.json(
@@ -162,23 +169,6 @@ export async function POST(request: Request) {
     console.error('게임 데이터 저장 오류:', error);
     return NextResponse.json(
       { success: false, error: error.message || '게임 데이터를 저장하는 중 오류가 발생했습니다.' },
-      { status: 500 }
-    );
-  }
-}
-
-// DELETE: 모든 게임 데이터 삭제 (개발 목적)
-export async function DELETE() {
-  try {
-    await dbConnect();
-    await Game.deleteMany({});
-    return NextResponse.json(
-      { success: true, message: '모든 게임 데이터가 삭제되었습니다.' }
-    );
-  } catch (error) {
-    console.error('게임 데이터 삭제 오류:', error);
-    return NextResponse.json(
-      { success: false, error: '게임 데이터를 삭제하는 중 오류가 발생했습니다.' },
       { status: 500 }
     );
   }

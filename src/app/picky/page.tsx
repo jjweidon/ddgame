@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/components/AuthProvider';
 import { getPlayerDisplayName } from '@/utils/playerNames';
 import { josa } from '@/utils/korean';
 import {
@@ -26,8 +27,12 @@ const formatDate = (value: string) => {
   return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
 };
 
-async function api<T = unknown>(url: string, init?: RequestInit): Promise<{ ok: boolean; data?: T; error?: string }> {
-  const response = await fetch(url, {
+async function api<T = unknown>(
+  url: string,
+  init?: RequestInit,
+  fetcher: (url: string, init?: RequestInit) => Promise<Response> = fetch
+): Promise<{ ok: boolean; data?: T; error?: string }> {
+  const response = await fetcher(url, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) }
   });
@@ -36,6 +41,7 @@ async function api<T = unknown>(url: string, init?: RequestInit): Promise<{ ok: 
 }
 
 export default function PickyFoodPage() {
+  const { fetchWithLogin } = useAuth();
   const [eater, setEater] = useState<PlayerCode>(PICKY_EATERS[0]);
   const [foods, setFoods] = useState<Food[] | null>(null);
   const eaterRef = useRef(eater);
@@ -86,10 +92,11 @@ export default function PickyFoodPage() {
     if (!name.trim()) return showError('음식 이름을 입력하세요.');
 
     setSubmitting(true);
-    const result = await api<Food>('/api/picky-foods', {
-      method: 'POST',
-      body: JSON.stringify({ eater, name, note })
-    });
+    const result = await api<Food>(
+      '/api/picky-foods',
+      { method: 'POST', body: JSON.stringify({ eater, name, note }) },
+      fetchWithLogin
+    );
     setSubmitting(false);
     if (!result.ok) return showError(result.error);
 

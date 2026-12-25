@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import Game, { VALID_PLAYERS } from '@/models/Game';
+import { requireMember } from '@/server/auth';
 import { validateCatanCompetitionRankEntries } from '@/utils/catanCompetition';
 
 export async function PATCH(
@@ -18,6 +19,9 @@ export async function PATCH(
         { status: 400 }
       );
     }
+
+    const auth = await requireMember();
+    if ('response' in auth) return auth.response;
 
     const body = await request.json();
     const { rankEntries } = body;
@@ -59,7 +63,7 @@ export async function PATCH(
 
     const updated = await Game.findOneAndUpdate(
       { _id: id, gameType: 'catan' },
-      { $set: { catanResult: { rankEntries } } },
+      { $set: { catanResult: { rankEntries }, updatedBy: auth.me } },
       { new: true, runValidators: true }
     );
 
@@ -86,6 +90,8 @@ export async function DELETE(
 ) {
   try {
     await dbConnect();
+    const auth = await requireMember();
+    if ('response' in auth) return auth.response;
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {

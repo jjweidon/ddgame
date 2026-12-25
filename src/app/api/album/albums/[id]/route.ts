@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Album, { IAlbum } from '@/models/Album';
 import Photo from '@/models/Photo';
-import { jsonError } from '@/server/insung/auth';
+import { jsonError, requireMember } from '@/server/auth';
 import { enforceWriteRateLimit } from '@/server/insung/rateLimit';
-import { isObjectId, parseAlbumFields, requireMember, serializeAlbum } from '@/server/album/common';
+import { isObjectId, parseAlbumFields, serializeAlbum } from '@/server/album/common';
 
 export const dynamic = 'force-dynamic';
 

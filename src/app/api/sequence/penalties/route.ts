@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Penalty from '@/models/Penalty';
+import { requireMember } from '@/server/auth';
 
 // GET: 모든 패널티 데이터 조회
 export async function GET(request: Request) {
@@ -63,10 +64,13 @@ export async function POST(request: Request) {
     }
     
     await dbConnect();
+    const auth = await requireMember();
+    if ('response' in auth) return auth.response;
     
     const newPenalty = await Penalty.create({
       player,
-      reason: reason || undefined
+      reason: reason || undefined,
+      createdBy: auth.me
     });
     
     return NextResponse.json(

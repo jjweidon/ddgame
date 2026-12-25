@@ -105,11 +105,11 @@ InsungVote   { quoteId, voter: PlayerCode, createdAt }
 
 | Method | Path | 인증 | 설명 |
 |---|---|---|---|
-| GET | `/api/insung/auth/status` | - | 5명의 PIN 설정 여부 + 현재 세션 사용자 |
-| POST | `/api/insung/auth/setup` | - | `{player, pin}` PIN이 없는 이름일 때만 설정 → 쿠키 발급 |
-| POST | `/api/insung/auth/login` | - | `{player, pin}` → 쿠키 발급 / 실패 횟수·잠금 처리 |
-| POST | `/api/insung/auth/logout` | 세션 | 쿠키 삭제 |
-| POST | `/api/insung/auth/reset` | 관리자 비번 | `{player, adminPassword}` PIN 삭제 + pinVersion 증가 |
+| GET | `/api/auth/status` | - | 5명의 PIN 설정 여부 + 현재 세션 사용자 |
+| POST | `/api/auth/setup` | - | `{player, pin}` PIN이 없는 이름일 때만 설정 → 쿠키 발급 |
+| POST | `/api/auth/login` | - | `{player, pin}` → 쿠키 발급 / 실패 횟수·잠금 처리 |
+| POST | `/api/auth/logout` | 세션 | 쿠키 삭제 |
+| POST | `/api/auth/reset` | 관리자 비번 | `{player, adminPassword}` PIN 삭제 + pinVersion 증가 |
 | GET | `/api/insung/quotes?author=&sort=latest\|top&limit=&offset=` | - | 피드/TOP/사람별 (voters 포함) |
 | POST | `/api/insung/quotes` | 세션 | 등록 (+자동 투표, 중복 병합). 결과: `created` / `merged` / `duplicate` |
 | PATCH | `/api/insung/quotes/[id]` | 세션(등록자) | `{content, author, context, saidAt}` 수정. 등록과 같은 검증, 빈 선택 항목은 삭제. 중복 409 `duplicate_quote` |

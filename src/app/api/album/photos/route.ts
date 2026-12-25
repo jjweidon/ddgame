@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Album, { IAlbum } from '@/models/Album';
 import Photo from '@/models/Photo';
-import { jsonError } from '@/server/insung/auth';
+import { jsonError, requireMember } from '@/server/auth';
 import { isDuplicateKeyError } from '@/server/insung/quotes';
-import { isObjectId, requireMember, serializePhoto } from '@/server/album/common';
+import { isObjectId, serializePhoto } from '@/server/album/common';
 import { deleteObjects, getObjectSize, photoKey } from '@/server/album/storage';
 import { ALBUM_MAX_DISPLAY_BYTES, ALBUM_MAX_THUMB_BYTES } from '@/constants/album';
 

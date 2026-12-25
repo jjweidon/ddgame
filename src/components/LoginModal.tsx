@@ -17,7 +17,7 @@ async function post(url: string, payload: unknown) {
   return { ok: response.ok && body.success, error: body.error as string | undefined };
 }
 
-// 인성질 랭킹·사진첩이 함께 쓰는 PIN 로그인 모달 (세션 쿠키는 사이트 전체 공통)
+// PIN 로그인 모달. 직접 쓰지 말고 AuthProvider의 useAuth()로 띄운다
 export default function LoginModal({
   players,
   onClose,
@@ -55,7 +55,7 @@ export default function LoginModal({
     if (isSetup && pin !== pinConfirm) return setError('PIN 확인이 일치하지 않습니다.');
 
     setLoading(true);
-    const result = await post(`/api/insung/auth/${isSetup ? 'setup' : 'login'}`, { player, pin });
+    const result = await post(`/api/auth/${isSetup ? 'setup' : 'login'}`, { player, pin });
     setLoading(false);
     if (!result.ok) {
       setPin('');
@@ -68,7 +68,7 @@ export default function LoginModal({
     if (!player) return;
     const adminPassword = window.prompt(`${getPlayerDisplayName(player)}의 PIN을 리셋합니다. 관리자 비밀번호를 입력하세요.`);
     if (!adminPassword) return;
-    const result = await post('/api/insung/auth/reset', { player, adminPassword });
+    const result = await post('/api/auth/reset', { player, adminPassword });
     if (!result.ok) return setError(result.error || 'PIN 리셋에 실패했습니다.');
     setNotice('PIN이 리셋되었습니다. 새 PIN을 설정하세요.');
     setError(null);

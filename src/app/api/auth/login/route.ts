@@ -9,7 +9,7 @@ import {
   PIN_PATTERN,
   setSessionCookie,
   verifyPin
-} from '@/server/insung/auth';
+} from '@/server/auth';
 
 // PIN 로그인 (연속 실패 시 잠금)
 export async function POST(request: Request) {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import InsungUser from '@/models/InsungUser';
-import { hashPin, isValidPlayer, jsonError, PIN_PATTERN, setSessionCookie } from '@/server/insung/auth';
+import { hashPin, isValidPlayer, jsonError, PIN_PATTERN, setSessionCookie } from '@/server/auth';
 import { isDuplicateKeyError } from '@/server/insung/quotes';
 
 // 최초 PIN 설정 (아직 PIN이 없는 이름만)

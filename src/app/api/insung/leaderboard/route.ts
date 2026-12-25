@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import InsungQuote from '@/models/InsungQuote';
 import { VALID_PLAYERS } from '@/models/Game';
-import { jsonError } from '@/server/insung/auth';
+import { jsonError } from '@/server/auth';
 import { POINT_TOTAL_EXPR } from '@/server/insung/quotes';
 
 export const dynamic = 'force-dynamic';

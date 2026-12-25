@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
-import { getSessionPlayer, isValidPlayer, jsonError } from '@/server/insung/auth';
+import { getSessionPlayer, isValidPlayer, jsonError } from '@/server/auth';
 import { getPointBudget } from '@/server/insung/budget';
 
 export const dynamic = 'force-dynamic';

@@ -1,17 +1,8 @@
 import mongoose from 'mongoose';
 import { IAlbum } from '@/models/Album';
 import Photo, { IPhoto } from '@/models/Photo';
-import { PlayerCode } from '@/models/Game';
-import { getSessionPlayer, jsonError } from '@/server/insung/auth';
 import { photoKey, signView } from '@/server/album/storage';
 import { ALBUM_DESCRIPTION_MAX, ALBUM_TITLE_MAX } from '@/constants/album';
-
-/** 로그인한 5명만 사진첩을 쓴다. 아니면 401 응답을 돌려준다 */
-export async function requireMember(): Promise<{ me: PlayerCode } | { response: Response }> {
-  const me = await getSessionPlayer();
-  if (!me) return { response: jsonError('로그인이 필요합니다.', 401, { requiresLogin: true }) };
-  return { me };
-}
 
 export const isObjectId = (value: unknown): value is string =>
   typeof value === 'string' && mongoose.Types.ObjectId.isValid(value) && /^[a-f\d]{24}$/i.test(value);

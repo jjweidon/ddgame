@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import PickyFood from '@/models/PickyFood';
-import { isAdminPassword } from '@/server/insung/auth';
+import { isAdminPassword } from '@/server/auth';
 
 // 삭제: 관리자 비밀번호 필요
 export async function DELETE(

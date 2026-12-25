@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { getPlayerDisplayName } from '@/utils/playerNames';
@@ -862,7 +863,7 @@ const generateSlides = (stats: RecapStats): Slide[] => {
   return slides;
 };
 
-export default function RecapPage() {
+function ClassicRecap() {
   const params = useParams();
   const router = useRouter();
   const year = parseInt(params.year as string);
@@ -1625,3 +1626,12 @@ export default function RecapPage() {
   );
 }
 
+const Recap2026 = dynamic(() => import('@/components/recap/2026/Recap2026'), {
+  ssr: false,
+  loading: () => <div style={{ position: 'fixed', inset: 0, background: '#0F3D2E' }} />
+});
+
+export default function RecapPage() {
+  const { year } = useParams();
+  return Number(year) === 2026 ? <Recap2026 /> : <ClassicRecap />;
+}
